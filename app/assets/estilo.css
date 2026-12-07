@@ -380,6 +380,7 @@ button, .boton {
 }
 button:hover, .boton:hover { background: var(--rojo-hover); border-color: var(--rojo-hover); transform: translateY(-1px); box-shadow: var(--sombra-alta); }
 button:active, .boton:active { transform: translateY(0) scale(.98); box-shadow: none; }
+button:disabled { opacity: .6; cursor: wait; transform: none; box-shadow: none; }
 
 .boton-secundario {
     display: inline-flex; align-items: center; gap: 8px;

@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "properties": {
+    "afirmaciones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sujeto_tipo": {
+            "type": "string",
+            "enum": ["organizacion", "cargo", "persona"]
+          },
+          "sujeto": { "type": "string" },
+          "atributo": {
+            "type": "string",
+            "enum": ["titulo", "familia", "nivel", "sede", "funcion", "vinculo", "canal", "experiencia"]
+          },
+          "valor": { "type": "string" },
+          "texto_literal": { "type": "string" },
+          "idioma": {
+            "type": "string",
+            "enum": ["es", "en"]
+          },
+          "traduccion_es": {
+            "type": "string",
+            "nullable": true
+          },
+          "es_inferencia": { "type": "boolean" },
+          "es_vacante": { "type": "boolean" }
+        },
+        "propertyOrdering": [
+          "sujeto_tipo", "sujeto", "atributo", "valor", "texto_literal",
+          "idioma", "traduccion_es", "es_inferencia", "es_vacante"
+        ],
+        "required": [
+          "sujeto_tipo", "sujeto", "atributo", "valor", "texto_literal",
+          "idioma", "traduccion_es", "es_inferencia", "es_vacante"
+        ]
+      }
+    },
+    "instrucciones_detectadas": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "propertyOrdering": ["afirmaciones", "instrucciones_detectadas"],
+  "required": ["afirmaciones", "instrucciones_detectadas"]
+}

@@ -28,8 +28,12 @@ function menu_grupos(): array
                 'personas' => ['texto' => 'Personas', 'icono' => 'personas', 'href' => 'directorio.php#personas'],
             ],
         ],
-        // El grupo Evidencias (Registrar afirmación, Historial, Fuentes) se retiró
-        // hasta que esas pantallas se usen.
+        'evidencias' => [
+            'texto' => 'Evidencias', 'icono' => 'evidencias', 'href' => 'extraer.php',
+            'sub' => [
+                'extraer' => ['texto' => 'Extraer afirmaciones', 'icono' => 'registrar', 'href' => 'extraer.php'],
+            ],
+        ],
     ];
 }
 
@@ -58,7 +62,7 @@ function fecha_de_hoy(): string
  * Abre la página.
  *
  * @param string $titulo   Título de la pantalla.
- * @param string $activo   Grupo resaltado: inicio, expediente o directorio.
+ * @param string $activo   Grupo resaltado: inicio, expediente, directorio o evidencias.
  * @param string $accion   HTML ya escapado de las acciones principales, o vacío.
  * @param array  $opciones 'ayuda' => línea que explica la pantalla;
  *                         'sub'   => subopción resaltada;
