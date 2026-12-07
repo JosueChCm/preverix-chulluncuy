@@ -1,0 +1,58 @@
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1f2933;
+    background: #f5f7fa;
+    line-height: 1.5;
+}
+
+.cabecera {
+    background: #1f3a5f;
+    color: #fff;
+    padding: 1rem 2rem;
+}
+.cabecera h1 { margin: 0; font-size: 1.5rem; letter-spacing: .05em; }
+
+.contenido { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+
+.tarjeta {
+    background: #fff;
+    border: 1px solid #d9e2ec;
+    border-radius: 6px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem;
+}
+.tarjeta h2 { margin-top: 0; }
+
+.ficha { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0; }
+.ficha dt { font-weight: 600; color: #52606d; }
+.ficha dd { margin: 0; }
+
+.menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+.menu a {
+    display: block;
+    padding: 1rem;
+    text-align: center;
+    background: #fff;
+    border: 1px solid #d9e2ec;
+    border-radius: 6px;
+    color: #1f3a5f;
+    font-weight: 600;
+    text-decoration: none;
+}
+.menu a:hover, .menu a:focus { background: #e4ecf7; border-color: #1f3a5f; }
+
+.aviso {
+    background: #fff8e1;
+    border-left: 4px solid #f0b429;
+    padding: .75rem 1rem;
+}
+
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { padding: .5rem .75rem; border-bottom: 1px solid #d9e2ec; text-align: left; }
+th { background: #f0f4f8; }
+
+/* Lo sugerido por PREVERIX se muestra distinto de un hecho (INV-5). */
+.sugerencia { border-left: 4px dashed #8e6ac8; background: #f6f2fc; }

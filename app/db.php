@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+
+$configuracion = __DIR__ . '/config.php';
+if (!is_file($configuracion)) {
+    http_response_code(500);
+    exit('Falta app/config.php. Cópialo desde app/config.example.php.');
+}
+require_once $configuracion;
+
+/**
+ * Devuelve una única conexión PDO por petición.
+ */
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
+    try {
+        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]);
+    } catch (PDOException $e) {
+        // Detalle al log, mensaje genérico al usuario (design.md §6).
+        error_log('PREVERIX conexión: ' . $e->getMessage());
+        http_response_code(500);
+        exit('No se pudo conectar con la base de datos.');
+    }
+    return $pdo;
+}
+
+/**
+ * Escapa texto para HTML.
+ */
+function e(?string $texto): string
+{
+    return htmlspecialchars((string) $texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
