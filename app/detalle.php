@@ -2,6 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/enum.php';
 
+session_start();
+$mensaje_exito = (string) ($_SESSION['mensaje_exito'] ?? '');
+unset($_SESSION['mensaje_exito']);
+
 // --- Validación de la entrada ---
 $tipos_validos = ['cargo', 'persona'];
 $tipo = (string) ($_GET['tipo'] ?? '');
@@ -150,6 +154,9 @@ $titulo_pagina = $registro === null ? 'Detalle'
     <p class="aviso"><?= e($problema) ?></p>
     <p><a href="directorio.php">Volver al directorio</a></p>
 <?php else: ?>
+    <?php if ($mensaje_exito !== ''): ?>
+        <p class="exito"><?= e($mensaje_exito) ?></p>
+    <?php endif; ?>
 
     <section class="tarjeta">
         <?php if ($tipo === 'cargo'): ?>
