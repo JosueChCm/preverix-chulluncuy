@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/enum.php';
+require_once __DIR__ . '/layout.php';
 
 session_start();
 if (empty($_SESSION['csrf'])) {
@@ -143,20 +143,11 @@ function error_campo(array $errores, string $campo): string
         : '';
 }
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Expediente - PREVERIX</title>
-    <link rel="stylesheet" href="assets/estilo.css">
-</head>
-<body>
-<header class="cabecera">
-    <h1><a href="index.php">PREVERIX</a> · Expediente</h1>
-</header>
-
-<main class="contenido">
+<?php layout_inicio(
+    'Resumen del expediente',
+    'resumen',
+    !$editando && $vigente ? '<a class="boton" href="expediente.php?editar=1">Editar</a>' : ''
+); ?>
     <?php if ($mensaje): ?>
         <p class="exito"><?= e($mensaje) ?></p>
     <?php endif; ?>
@@ -175,7 +166,6 @@ function error_campo(array $errores, string $campo): string
                     <dt><?= e($def['etiqueta']) ?></dt><dd><?= e(etiqueta_enum($vigente[$campo])) ?></dd>
                 <?php endforeach; ?>
             </dl>
-            <p><a class="boton" href="expediente.php?editar=1">Editar</a></p>
         </section>
     <?php else: ?>
         <form class="tarjeta formulario" method="post" action="expediente.php" novalidate>
@@ -214,7 +204,7 @@ function error_campo(array $errores, string $campo): string
 
             <div class="acciones">
                 <button type="submit">Guardar</button>
-                <?php if ($vigente): ?><a href="expediente.php">Cancelar</a><?php endif; ?>
+                <?php if ($vigente): ?><a class="boton-secundario" href="expediente.php">Cancelar</a><?php endif; ?>
             </div>
         </form>
     <?php endif; ?>
@@ -222,20 +212,18 @@ function error_campo(array $errores, string $campo): string
     <?php if ($historial): ?>
         <section class="tarjeta">
             <h2>Historial de versiones</h2>
-            <table>
+            <table class="tabla-fichas">
                 <thead><tr><th>Versión</th><th>Estado</th><th>Creado</th></tr></thead>
                 <tbody>
                 <?php foreach ($historial as $fila): ?>
-                    <tr>
-                        <td><?= e((string) $fila['version']) ?></td>
-                        <td><?= $fila['es_historico'] ? 'Histórico' : 'Vigente' ?></td>
-                        <td><?= e($fila['creado_en']) ?></td>
+                    <tr class="<?= $fila['es_historico'] ? 'fila-historica' : '' ?>">
+                        <td data-label="Versión"><?= e((string) $fila['version']) ?></td>
+                        <td data-label="Estado"><?= etiqueta_version(!$fila['es_historico']) ?></td>
+                        <td data-label="Creado"><?= e($fila['creado_en']) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
         </section>
     <?php endif; ?>
-</main>
-</body>
-</html>
+<?php layout_fin(); ?>

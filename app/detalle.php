@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/enum.php';
+require_once __DIR__ . '/layout.php';
 
 session_start();
 $mensaje_exito = (string) ($_SESSION['mensaje_exito'] ?? '');
@@ -115,11 +115,6 @@ if ($registro !== null) {
     usort($cadenas, static fn ($a, $b) => strcmp($a[0]['atributo'], $b[0]['atributo']));
 }
 
-function etiqueta_simulado(bool $simulado): string
-{
-    return $simulado ? ' <span class="etiqueta etiqueta-simulado">Simulado</span>' : '';
-}
-
 /** Enlace externo solo si la URL es http o https; si no, texto plano. */
 function enlace_fuente(string $url, string $texto): string
 {
@@ -133,25 +128,20 @@ function enlace_fuente(string $url, string $texto): string
 $titulo_pagina = $registro === null ? 'Detalle'
     : ($tipo === 'cargo' ? $registro['titulo_original'] : $registro['nombre_visible']);
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($titulo_pagina) ?> - PREVERIX</title>
-    <link rel="stylesheet" href="assets/estilo.css">
-</head>
-<body>
-<header class="cabecera">
-    <h1><a href="index.php">PREVERIX</a> · <a href="directorio.php">Directorio</a> · Detalle</h1>
-</header>
-
-<main class="contenido contenido-ancho">
+<?php layout_inicio(
+    $titulo_pagina,
+    'directorio',
+    $registro !== null
+        ? '<a class="boton" href="afirmacion.php?' . e(http_build_query(['tipo' => $tipo, 'id' => $id])) . '">Registrar afirmación nueva</a>'
+        : ''
+); ?>
 <?php if ($sin_seleccion): ?>
-    <p class="nota">Elige un cargo o una persona en el directorio para ver su detalle.</p>
-    <p><a href="directorio.php">Volver al directorio</a></p>
+    <section class="tarjeta estado-vacio">
+        <p>Elige un cargo o una persona del directorio.</p>
+        <a href="directorio.php">Volver al directorio</a>
+    </section>
 <?php elseif ($problema !== null): ?>
-    <p class="aviso"><?= e($problema) ?></p>
+    <p class="aviso"><?= e(http_response_code() === 404 ? 'No se encontró el registro solicitado.' : $problema) ?></p>
     <p><a href="directorio.php">Volver al directorio</a></p>
 <?php else: ?>
     <?php if ($mensaje_exito !== ''): ?>
@@ -206,10 +196,7 @@ $titulo_pagina = $registro === null ? 'Detalle'
     </section>
 
     <section class="tarjeta">
-        <div class="encabezado-seccion">
-            <h2>Afirmaciones</h2>
-            <a class="boton" href="afirmacion.php?<?= e(http_build_query(['tipo' => $tipo, 'id' => $id])) ?>">Registrar afirmación nueva</a>
-        </div>
+        <h2>Afirmaciones</h2>
 
         <?php if (!$cadenas): ?>
             <p class="vacio">Sin afirmaciones registradas.</p>
@@ -220,27 +207,17 @@ $titulo_pagina = $registro === null ? 'Detalle'
                 <h3><?= e(etiqueta_enum($vigente['atributo'])) ?></h3>
                 <?php foreach ($cadena as $a):
                     $es_vigente = (int) $a['es_historico'] === 0;
-                    $sugerida   = $a['estado_evidencia'] === 'sugerido_por_preverix';
-                    $clases = ['version', $es_vigente ? 'version-vigente' : 'version-historica'];
-                    if ($sugerida) { $clases[] = 'sugerencia'; }
                 ?>
-                    <div class="<?= e(implode(' ', $clases)) ?>">
+                    <div class="version <?= e(clase_fila_afirmacion($a)) ?>">
                         <p class="version-cabecera">
                             <strong>Versión <?= e((string) $a['version']) ?></strong>
-                            <?php if ($es_vigente): ?>
-                                <span class="etiqueta etiqueta-vigente">Vigente</span>
-                            <?php else: ?>
-                                <span class="etiqueta etiqueta-historica">Histórica</span>
-                            <?php endif; ?>
-                            <?php if ($sugerida): ?>
-                                <span class="etiqueta etiqueta-sugerencia">Sugerencia</span>
-                            <?php endif; ?>
+                            <?= etiqueta_version($es_vigente) ?>
                         </p>
                         <dl class="ficha">
                             <dt>Valor</dt>               <dd><?= nl2br(e($a['valor'])) ?></dd>
                             <dt>Cita literal</dt>        <dd><q><?= e($a['cita_literal']) ?></q></dd>
-                            <dt>Estado de evidencia</dt> <dd><?= e(etiqueta_enum($a['estado_evidencia'])) ?></dd>
-                            <dt>Vigencia</dt>            <dd><?= e(etiqueta_enum($a['estado_vigencia'])) ?></dd>
+                            <dt>Estado de evidencia</dt> <dd><?= etiqueta_estado_html('evidencia', $a['estado_evidencia']) ?></dd>
+                            <dt>Vigencia</dt>            <dd><?= etiqueta_estado_html('vigencia', $a['estado_vigencia']) ?></dd>
                             <dt>Fuente</dt>
                             <dd><?= enlace_fuente($a['fuente_url'], $a['fuente_codigo']) ?>
                                 · <?= e($a['fuente_autor']) ?><?= etiqueta_simulado((bool) $a['fuente_simulada']) ?></dd>
@@ -249,7 +226,7 @@ $titulo_pagina = $registro === null ? 'Detalle'
                             <dt>Fecha de consulta</dt>   <dd><?= e($a['consultado_en']) ?></dd>
                         </dl>
                         <?php if ($es_vigente): ?>
-                            <p><a class="boton" href="afirmacion.php?<?= e(http_build_query(['id' => (int) $a['id']])) ?>">Corregir</a></p>
+                            <p class="acciones"><a class="boton-secundario" href="afirmacion.php?<?= e(http_build_query(['id' => (int) $a['id']])) ?>">Corregir</a></p>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
@@ -258,6 +235,4 @@ $titulo_pagina = $registro === null ? 'Detalle'
     </section>
 
 <?php endif; ?>
-</main>
-</body>
-</html>
+<?php layout_fin(); ?>

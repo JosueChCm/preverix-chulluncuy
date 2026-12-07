@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/enum.php';
+require_once __DIR__ . '/layout.php';
 
 // --- Filtros: opciones tomadas de los ENUM del schema ---
 $filtros_def = [
@@ -104,11 +104,6 @@ if ($filtra_afirmaciones) {
     $personas = array_values(array_filter($personas, static fn ($p) => isset($afirmaciones['persona'][(int) $p['id']])));
 }
 
-function etiqueta_simulado(bool $simulado): string
-{
-    return $simulado ? ' <span class="etiqueta etiqueta-simulado">Simulado</span>' : '';
-}
-
 /** Lista de afirmaciones de un registro; lo sugerido se marca aparte (INV-5). */
 function lista_afirmaciones(array $filas): string
 {
@@ -118,15 +113,14 @@ function lista_afirmaciones(array $filas): string
     }
     $html = '<ul class="afirmaciones">';
     foreach ($filas as $a) {
-        $sugerida = $a['estado_evidencia'] === 'sugerido_por_preverix';
-        $html .= '<li class="' . ($sugerida ? 'sugerencia' : 'hecho') . '">'
-            . ($sugerida ? '<span class="etiqueta etiqueta-sugerencia">Sugerencia</span> ' : '')
+        $html .= '<li class="' . e(clase_fila_afirmacion($a)) . '">'
             . '<strong>' . e(etiqueta_enum($a['atributo'])) . ':</strong> ' . e($a['valor'])
-            . '<br><span class="estado">' . e(etiqueta_enum($a['estado_evidencia'])) . '</span>'
-            . ' · <span class="vigencia vigencia-' . e($a['estado_vigencia']) . '">' . e(etiqueta_enum($a['estado_vigencia'])) . '</span>'
-            . ' · <span class="fuente">' . e($a['fuente_codigo']) . '</span>'
+            . '<div class="afirmacion-estados">'
+            . etiqueta_estado_html('evidencia', $a['estado_evidencia'])
+            . etiqueta_estado_html('vigencia', $a['estado_vigencia'])
+            . '<span class="fuente">' . e($a['fuente_codigo']) . '</span>'
             . etiqueta_simulado((bool) $a['fuente_simulada'])
-            . '</li>';
+            . '</div></li>';
     }
     return $html . '</ul>';
 }
@@ -136,29 +130,19 @@ function enlace_detalle(string $tipo, int $id, string $texto): string
     return '<a href="detalle.php?' . e(http_build_query(['tipo' => $tipo, 'id' => $id])) . '">' . e($texto) . '</a>';
 }
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Directorio - PREVERIX</title>
-    <link rel="stylesheet" href="assets/estilo.css">
-</head>
-<body>
-<header class="cabecera">
-    <h1><a href="index.php">PREVERIX</a> · Directorio</h1>
-</header>
-
-<main class="contenido contenido-ancho">
+<?php $hay_filtros = implode('', $filtro) !== ''; ?>
+<?php layout_inicio('Directorio', 'directorio'); ?>
     <form class="tarjeta filtros" method="get" action="directorio.php">
         <?php foreach ($filtros_def as $clave => $def): ?>
-            <label>
+            <label for="filtro-<?= e($clave) ?>">
                 <?= e($def['etiqueta']) ?>
-                <select name="<?= e($clave) ?>">
+                <select id="filtro-<?= e($clave) ?>" name="<?= e($clave) ?>">
                     <option value="">Todos</option>
                     <?php foreach ($def['opciones'] as $opcion): ?>
                         <option value="<?= e($opcion) ?>" <?= $filtro[$clave] === $opcion ? 'selected' : '' ?>>
-                            <?= e(etiqueta_enum($opcion)) ?>
+                            <?= e(in_array($clave, ['estado_evidencia', 'estado_vigencia'], true)
+                                ? etiqueta_estado($clave === 'estado_evidencia' ? 'evidencia' : 'vigencia', $opcion)
+                                : etiqueta_enum($opcion)) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -166,23 +150,30 @@ function enlace_detalle(string $tipo, int $id, string $texto): string
         <?php endforeach; ?>
         <div class="acciones">
             <button type="submit">Filtrar</button>
-            <a href="directorio.php">Quitar filtros</a>
+            <a class="boton-secundario" href="directorio.php">Limpiar filtros</a>
         </div>
     </form>
 
     <section class="tarjeta">
         <h2>Cargos <small>(<?= e((string) count($cargos)) ?>)</small></h2>
         <?php if (!$cargos): ?>
-            <p class="vacio">No hay cargos registrados que cumplan los filtros.</p>
+            <div class="estado-vacio">
+                <?php if ($hay_filtros): ?>
+                    <p>No se encontraron cargos con estos filtros.</p>
+                    <a href="directorio.php">Limpiar filtros</a>
+                <?php else: ?>
+                    <p>Todavía no hay cargos registrados.</p>
+                <?php endif; ?>
+            </div>
         <?php else: ?>
-            <table>
+            <table class="tabla-fichas">
                 <thead>
                 <tr><th>Cargo</th><th>Familia y nivel</th><th>Sede</th><th>Titular</th><th>Evidencia y vigencia</th></tr>
                 </thead>
                 <tbody>
                 <?php foreach ($cargos as $c): $id = (int) $c['id']; ?>
                     <tr>
-                        <td>
+                        <td data-label="Cargo">
                             <?= enlace_detalle('cargo', $id, $c['titulo_original']) ?>
                             <?= etiqueta_simulado((bool) $c['es_simulado']) ?>
                             <br><small><?= e($c['codigo']) ?> · <?= e(strtoupper($c['idioma'])) ?>
@@ -190,9 +181,9 @@ function enlace_detalle(string $tipo, int $id, string $texto): string
                                 · Traducción: <?= e($c['titulo_traducido']) ?>
                             <?php endif; ?></small>
                         </td>
-                        <td><?= e(etiqueta_enum($c['familia'])) ?><br><small><?= e(etiqueta_enum($c['nivel'])) ?></small></td>
-                        <td><?= $c['sede'] !== null ? e(etiqueta_enum($c['sede'])) : '<span class="vacio">Sin sede registrada</span>' ?></td>
-                        <td>
+                        <td data-label="Familia y nivel"><?= e(etiqueta_enum($c['familia'])) ?><br><small><?= e(etiqueta_enum($c['nivel'])) ?></small></td>
+                        <td data-label="Sede"><?= $c['sede'] !== null ? e(etiqueta_enum($c['sede'])) : '<span class="vacio">Sin sede registrada</span>' ?></td>
+                        <td data-label="Titular">
                             <?php if (empty($titulares[$id])): ?>
                                 <span class="vacio">Titular no identificado</span>
                             <?php else: foreach ($titulares[$id] as $t): ?>
@@ -200,7 +191,7 @@ function enlace_detalle(string $tipo, int $id, string $texto): string
                                 <?= etiqueta_simulado((bool) $t['es_simulada']) ?><br>
                             <?php endforeach; endif; ?>
                         </td>
-                        <td><?= lista_afirmaciones($afirmaciones['cargo'][$id] ?? []) ?></td>
+                        <td data-label="Evidencia y vigencia"><?= lista_afirmaciones($afirmaciones['cargo'][$id] ?? []) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -211,21 +202,28 @@ function enlace_detalle(string $tipo, int $id, string $texto): string
     <section class="tarjeta">
         <h2>Personas <small>(<?= e((string) count($personas)) ?>)</small></h2>
         <?php if (!$personas): ?>
-            <p class="vacio">No hay personas registradas que cumplan los filtros.</p>
+            <div class="estado-vacio">
+                <?php if ($hay_filtros): ?>
+                    <p>No se encontraron personas con estos filtros.</p>
+                    <a href="directorio.php">Limpiar filtros</a>
+                <?php else: ?>
+                    <p>Todavía no hay personas registradas.</p>
+                <?php endif; ?>
+            </div>
         <?php else: ?>
-            <table>
+            <table class="tabla-fichas">
                 <thead>
                 <tr><th>Persona</th><th>Cargo</th><th>Evidencia y vigencia</th></tr>
                 </thead>
                 <tbody>
                 <?php foreach ($personas as $p): $id = (int) $p['id']; ?>
                     <tr>
-                        <td>
+                        <td data-label="Persona">
                             <?= enlace_detalle('persona', $id, $p['nombre_visible']) ?>
                             <?= etiqueta_simulado((bool) $p['es_simulada']) ?>
                             <br><small><?= e($p['identificador']) ?></small>
                         </td>
-                        <td>
+                        <td data-label="Cargo">
                             <?php if (empty($cargos_de_persona[$id])): ?>
                                 <span class="vacio">Sin cargo conocido</span>
                             <?php else: foreach ($cargos_de_persona[$id] as $v): ?>
@@ -233,13 +231,11 @@ function enlace_detalle(string $tipo, int $id, string $texto): string
                                 <?= etiqueta_simulado((bool) $v['es_simulado']) ?><br>
                             <?php endforeach; endif; ?>
                         </td>
-                        <td><?= lista_afirmaciones($afirmaciones['persona'][$id] ?? []) ?></td>
+                        <td data-label="Evidencia y vigencia"><?= lista_afirmaciones($afirmaciones['persona'][$id] ?? []) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
         <?php endif; ?>
     </section>
-</main>
-</body>
-</html>
+<?php layout_fin(); ?>

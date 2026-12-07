@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/enum.php';
+require_once __DIR__ . '/layout.php';
 
 session_start();
 if (empty($_SESSION['csrf'])) {
@@ -235,25 +235,14 @@ function etiqueta_fuente(array $f): string
     return $f['codigo'] . ' · ' . $f['autor'] . ($f['es_simulado'] ? ' (simulada)' : ' (oficial real)');
 }
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Afirmación - PREVERIX</title>
-    <link rel="stylesheet" href="assets/estilo.css">
-</head>
-<body>
-<header class="cabecera">
-    <h1><a href="index.php">PREVERIX</a> · <a href="directorio.php">Directorio</a> · Afirmación</h1>
-</header>
-
-<main class="contenido">
+<?php layout_inicio($anterior !== null ? 'Corregir afirmación' : 'Registrar afirmación', 'directorio'); ?>
 <?php if ($sin_seleccion): ?>
-    <p class="nota">Para registrar o corregir una afirmación, abre un cargo o una persona desde el directorio.</p>
-    <p><a href="directorio.php">Ir al directorio</a></p>
+    <section class="tarjeta estado-vacio">
+        <p>Elige un cargo o una persona del directorio para registrar o corregir una afirmación.</p>
+        <a href="directorio.php">Volver al directorio</a>
+    </section>
 <?php elseif ($problema !== null): ?>
-    <p class="aviso"><?= e($problema) ?></p>
+    <p class="aviso"><?= e(http_response_code() === 404 ? 'No se encontró el registro solicitado.' : $problema) ?></p>
     <p><a href="directorio.php">Volver al directorio</a></p>
 <?php else: ?>
     <?php if (isset($errores['_general'])): ?>
@@ -269,8 +258,8 @@ function etiqueta_fuente(array $f): string
         <p>
             <?= e(ucfirst($tipo)) ?>:
             <a href="detalle.php?<?= e(http_build_query(['tipo' => $tipo, 'id' => (int) $entidad['id']])) ?>"><?= e($entidad['nombre']) ?></a>
+            <?= etiqueta_simulado((int) $entidad['simulado'] === 1) ?>
             <?php if ((int) $entidad['simulado'] === 1): ?>
-                <span class="etiqueta etiqueta-simulado">Simulado</span>
                 <br><small class="nota">Solo puede apuntar a una fuente simulada.</small>
             <?php endif; ?>
         </p>
@@ -310,7 +299,7 @@ function etiqueta_fuente(array $f): string
         <select id="estado_evidencia" name="estado_evidencia" required <?= atributos_error($errores, 'estado_evidencia') ?>>
             <option value="">Selecciona…</option>
             <?php foreach ($estados_evidencia as $opcion): ?>
-                <option value="<?= e($opcion) ?>" <?= $valores['estado_evidencia'] === $opcion ? 'selected' : '' ?>><?= e(etiqueta_enum($opcion)) ?></option>
+                <option value="<?= e($opcion) ?>" <?= $valores['estado_evidencia'] === $opcion ? 'selected' : '' ?>><?= e(etiqueta_estado('evidencia', $opcion)) ?></option>
             <?php endforeach; ?>
         </select>
         <?= error_campo($errores, 'estado_evidencia') ?>
@@ -319,17 +308,15 @@ function etiqueta_fuente(array $f): string
         <select id="estado_vigencia" name="estado_vigencia" required <?= atributos_error($errores, 'estado_vigencia') ?>>
             <option value="">Selecciona…</option>
             <?php foreach ($estados_vigencia as $opcion): ?>
-                <option value="<?= e($opcion) ?>" <?= $valores['estado_vigencia'] === $opcion ? 'selected' : '' ?>><?= e(etiqueta_enum($opcion)) ?></option>
+                <option value="<?= e($opcion) ?>" <?= $valores['estado_vigencia'] === $opcion ? 'selected' : '' ?>><?= e(etiqueta_estado('vigencia', $opcion)) ?></option>
             <?php endforeach; ?>
         </select>
         <?= error_campo($errores, 'estado_vigencia') ?>
 
         <div class="acciones">
             <button type="submit"><?= $anterior === null ? 'Registrar' : 'Guardar corrección' ?></button>
-            <a href="detalle.php?<?= e(http_build_query(['tipo' => $tipo, 'id' => (int) $entidad['id']])) ?>">Cancelar</a>
+            <a class="boton-secundario" href="detalle.php?<?= e(http_build_query(['tipo' => $tipo, 'id' => (int) $entidad['id']])) ?>">Cancelar</a>
         </div>
     </form>
 <?php endif; ?>
-</main>
-</body>
-</html>
+<?php layout_fin(); ?>
