@@ -90,14 +90,18 @@ CREATE TABLE fuentes (
   id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
   codigo         VARCHAR(50) NOT NULL,
   es_simulado    TINYINT(1) NOT NULL DEFAULT 0,
-  url            VARCHAR(2048) NOT NULL,
-  dominio        VARCHAR(255) NOT NULL,
+  -- E3: una declaración del profesional puede no tener URL ni dominio
+  url            VARCHAR(2048) NULL,
+  dominio        VARCHAR(255) NULL,
   autor          VARCHAR(255) NOT NULL,
   seccion        VARCHAR(255) NULL,
-  tipo           ENUM('oficial_cliente','tercero') NOT NULL,
+  -- E2: declaracion_profesional va al final para no cambiar el valor por defecto
+  tipo           ENUM('oficial_cliente','tercero','declaracion_profesional') NOT NULL,
   cita_fuente_id INT UNSIGNED NULL,
   fecha_dato     DATE NULL,
   consultado_en  DATE NOT NULL,
+  -- E1: texto pegado tal como se verificó (INV-7); NULL en las fuentes sin texto guardado
+  texto_fuente   MEDIUMTEXT NULL,
   creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_fuentes_codigo (codigo),
@@ -107,7 +111,11 @@ CREATE TABLE fuentes (
   -- INV-4: rechaza '0000-00-00' aunque el servidor no esté en modo estricto
   CONSTRAINT chk_fuentes_consultado_en CHECK (consultado_en >= '1900-01-01'),
   CONSTRAINT chk_fuentes_simulado CHECK (es_simulado IN (0,1)),
-  CONSTRAINT chk_fuentes_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%')
+  CONSTRAINT chk_fuentes_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'),
+  -- E3: solo la declaración del profesional puede omitir url y dominio
+  CONSTRAINT chk_fuentes_url_dominio CHECK (tipo = 'declaracion_profesional' OR (url IS NOT NULL AND dominio IS NOT NULL)),
+  -- rechaza el valor vacío que un ENUM inválido deja fuera del modo estricto
+  CONSTRAINT chk_fuentes_tipo CHECK (tipo <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -283,11 +291,25 @@ CREATE TABLE registro_descartes (
                      'sin_respaldo_en_el_texto',
                      'esquema_invalido',
                      'rechazada_por_usuario',
-                     'estado_invalido'
+                     'estado_invalido',
+                     'instruccion_incrustada',
+                     'experiencia_o_vacante',
+                     'duplicada'
                    ) NOT NULL,
+  -- E4: regla del verificador que rechazó la afirmación (NULL en descartes manuales)
+  regla            ENUM('VR-1','VR-2','VR-3','VR-4','VR-5','VR-6','VR-7','VR-8') NULL,
+  -- E4: fuente de la que venía (NULL si el motivo es falta_de_fuente)
+  fuente_id        INT UNSIGNED NULL,
+  -- E4: fragmento exacto rechazado
+  fragmento        TEXT NULL,
   lote_id          VARCHAR(64) NULL,
   fecha_rechazo    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  CONSTRAINT fk_descartes_fuente FOREIGN KEY (fuente_id)
+    REFERENCES fuentes (id) ON DELETE RESTRICT,
+  -- rechazan el valor vacío que un ENUM inválido deja fuera del modo estricto
+  CONSTRAINT chk_descartes_motivo CHECK (motivo <> ''),
+  CONSTRAINT chk_descartes_regla CHECK (regla IS NULL OR regla <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -297,9 +319,13 @@ CREATE TABLE llamadas_ia (
   id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   sesion_id  VARCHAR(128) NOT NULL,
   componente ENUM('extractor','auditor','estratega') NOT NULL,
+  -- E5: lote al que pertenece la llamada, para contar llamadas por texto verificado
+  lote_id    VARCHAR(64) NULL,
   creado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_llamadas_sesion (sesion_id)
+  KEY idx_llamadas_sesion (sesion_id),
+  KEY idx_llamadas_lote (lote_id),
+  CONSTRAINT chk_llamadas_componente CHECK (componente <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE informes_auditoria (
@@ -316,7 +342,8 @@ CREATE TABLE prompts_usados (
   prompt_version VARCHAR(50) NOT NULL,
   lote_id        VARCHAR(64) NULL,
   creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  CONSTRAINT chk_prompts_componente CHECK (componente <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================================

@@ -171,10 +171,11 @@ erDiagram
         varchar dominio "host de la url"
         varchar autor "no vacio"
         varchar seccion "nullable"
-        enum tipo "oficial_cliente tercero"
+        enum tipo "oficial_cliente tercero declaracion_profesional"
         int cita_fuente_id FK "nullable, fuente que reproduce"
         date fecha_dato "nullable INV-4"
         date consultado_en "NOT NULL INV-4"
+        mediumtext texto_fuente "nullable, texto verificado"
         datetime creado_en
     }
     afirmaciones {
@@ -247,17 +248,24 @@ erDiagram
 |---|---|---|
 | `sedes` | `id`, `expediente_id`, `nombre` corporativo u operaciones | R-09.5 |
 | `validaciones` | ver diagrama | R-15 |
-| `registro_descartes` | `id`, `texto_afirmacion`, `motivo`, `lote_id`, `fecha_rechazo` | R-01.2, R-01.4 |
-| `llamadas_ia` | `id`, `sesion_id`, `componente`, `creado_en` | R-08.2 |
+| `registro_descartes` | `id`, `texto_afirmacion`, `motivo`, `regla` VR-1 a VR-8 o nulo, `fuente_id` nulo con llave foránea a `fuentes`, `fragmento` nulo, `lote_id`, `fecha_rechazo` | R-01.2, R-01.4, VR-8 |
+| `llamadas_ia` | `id`, `sesion_id`, `componente`, `lote_id` nulo, `creado_en` | R-08.2 |
 | `informes_auditoria` | `id`, `resultado` completo o parcial, `json_salida`, `creado_en` | R-13.1 |
 | `prompts_usados` | `id`, `componente`, `prompt_version`, `lote_id`, `creado_en` | R-12.1 |
 
 Motivos de `registro_descartes`: `falta_de_fuente`, `fuente_inexistente`, `sin_respaldo_en_el_texto`, `esquema_invalido`, `rechazada_por_usuario`, `estado_invalido`.
 
+En `registro_descartes`, `regla` guarda la regla del verificador que rechazó la afirmación (sección 4.5) y queda nula en los descartes de la captura manual; `fuente_id` queda nulo cuando el motivo es `falta_de_fuente`; `fragmento` guarda el texto exacto rechazado. En `llamadas_ia`, `lote_id` permite contar las llamadas consumidas por cada texto verificado.
+
+Además, `fuentes` guarda `texto_fuente`, el texto pegado tal como se verificó (nulo en las fuentes sin texto guardado), y admite `url` y `dominio` nulos solo en las declaraciones del profesional.
+
 ### 3.4 Valores ENUM
 
-- `estado_evidencia`: `confirmado_por_el_cliente`, `declarado_por_el_profesional`, `corroborado_por_fuentes_independientes`, `reportado_por_tercero`, `sugerido_por_preverix`, `pendiente_o_en_conflicto`, `validado_por_el_usuario`.
-- `estado_vigencia`: `vigente_con_evidencia`, `vigencia_pendiente`, `historico`.
+- `estado_evidencia`: `pendiente_o_en_conflicto`, `confirmado_por_el_cliente`, `declarado_por_el_profesional`, `corroborado_por_fuentes_independientes`, `reportado_por_tercero`, `sugerido_por_preverix`, `validado_por_el_usuario`. El primer valor es el más prudente, porque MySQL lo usa si se omite la columna.
+- `estado_vigencia`: `vigencia_pendiente`, `vigente_con_evidencia`, `historico`. El primer valor es el más prudente por la misma razón.
+- `fuentes.tipo`: `oficial_cliente`, `tercero`, `declaracion_profesional`.
+- `registro_descartes.regla`: `VR-1`, `VR-2`, `VR-3`, `VR-4`, `VR-5`, `VR-6`, `VR-7`, `VR-8`.
+- `registro_descartes.motivo`: `falta_de_fuente`, `fuente_inexistente`, `sin_respaldo_en_el_texto`, `esquema_invalido`, `rechazada_por_usuario`, `estado_invalido`, `instruccion_incrustada`, `experiencia_o_vacante`, `duplicada`. Los tres últimos se agregaron al final para no cambiar el orden de los anteriores.
 - `familia`: `compras_de_bienes`, `materiales_y_almacenes`, `usuario_tecnico_mantenimiento`.
 - `nivel`: `gerencia`, `jefatura_o_superintendencia`, `profesional`.
 - `entidad_tipo`: `organizacion`, `sede`, `cargo`, `persona`, `vinculo`.
@@ -268,12 +276,17 @@ Una corrección inserta una fila nueva con la versión siguiente, guarda en `ant
 
 ### 3.6 Restricciones en la base
 
-- `afirmaciones`: `fuente_id` NOT NULL con llave foránea a `fuentes`; ENUM obligatorios en `estado_evidencia` y `estado_vigencia`.
-- `fuentes`: `consultado_en` NOT NULL; CHECK `autor <> ''`.
-- `personas`: CHECK `es_simulada = 0 OR identificador REGEXP '^DEMO-[0-9]{3}$'`; CHECK `es_simulada = 1 OR fuente_oficial_id IS NOT NULL`.
+- Conexión de la aplicación en modo estricto (`STRICT_ALL_TABLES`); las restricciones siguientes se cumplen también sin él.
+- `afirmaciones`: `fuente_id` NOT NULL con llave foránea a `fuentes`; ENUM obligatorios en `estado_evidencia` y `estado_vigencia`, con CHECK de que no queden vacíos; trigger `trg_afirmaciones_regla_datos` que exige que la entidad exista y rechaza una fuente real para un registro simulado. El trigger no restringe la fuente de las afirmaciones sobre la organización (ver la excepción de la sección 4.5).
+- `fuentes`: `consultado_en` NOT NULL con CHECK `consultado_en >= '1900-01-01'`; CHECK `autor <> ''`; CHECK `es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'`; CHECK `tipo = 'declaracion_profesional' OR (url IS NOT NULL AND dominio IS NOT NULL)`; CHECK `tipo <> ''`.
+- `personas`: CHECK `es_simulada = 0 OR identificador REGEXP BINARY '^DEMO-[0-9]{3}$'`; CHECK `es_simulada = 1 OR fuente_oficial_id IS NOT NULL`; triggers que exigen una fuente oficial real del cliente para una persona real.
+- `cargos`: CHECK de `titulo_original` e `idioma` no vacíos; CHECK `es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'`; trigger `trg_cargos_titulo_original` que rechaza cambios en `titulo_original`.
+- `registro_descartes`: `fuente_id` nulo con llave foránea RESTRICT a `fuentes`; CHECK `motivo <> ''`; CHECK `regla IS NULL OR regla <> ''`.
+- `llamadas_ia` y `prompts_usados`: CHECK `componente <> ''`.
+- Los CHECK `<> ''` rechazan el valor vacío que MySQL guarda en un ENUM cuando recibe un valor inválido fuera del modo estricto.
 - `validaciones`: CHECK `CHAR_LENGTH(nota) BETWEEN 1 AND 500`.
-- `cargos`: trigger `trg_cargos_titulo_original` que rechaza cambios en `titulo_original`.
-- Tablas versionadas: trigger que rechaza UPDATE cuando `OLD.es_historico = 1`.
+- Tablas versionadas: trigger BEFORE UPDATE que rechaza cualquier cambio cuando `OLD.es_historico = 1` y, en una fila vigente, solo admite marcarla histórica; trigger BEFORE DELETE que rechaza todo borrado.
+- `afirmaciones` no tiene restricción UNIQUE: la idempotencia (VR-7) se comprueba en código.
 
 ## 4. Contratos de los componentes de IA
 
@@ -429,6 +442,37 @@ Reglas: pertinencia y confianza son valores separados; un paso sin fuente lleva 
 ### 4.4 Servidor MCP
 
 Proceso Python en `mcp/` con las herramientas `consultar_expediente`, `consultar_directorio`, `consultar_matriz`, `consultar_fuentes`, `consultar_afirmaciones` y `consultar_acciones`. Se conecta con `preverix_ro`; MySQL rechaza cualquier escritura.
+
+### 4.5 Verificador
+
+El verificador recibe la salida del extractor y decide qué se guarda. Es código en PHP: no usa ningún modelo ni hace llamadas a la API. Las llamadas del extractor se cuentan en `llamadas_ia` con su `lote_id`, y el texto verificado se guarda en `fuentes.texto_fuente`.
+
+| Regla | Nombre | Qué hace |
+|---|---|---|
+| VR-1 | Esquema | Si el JSON no cumple el esquema, se rechaza la respuesta completa y se reintenta una vez. |
+| VR-2 | Literalidad | El texto literal debe encontrarse en la fuente tras normalizar espacios; si no, se descarta. |
+| VR-3 | Inferencia | Lo marcado como inferencia, o un título cuyo valor no aparece literal, recibe solo el estado `sugerido_por_preverix`. |
+| VR-4 | Estado y vigencia | El estado de evidencia se asigna según el tipo de fuente. Con fecha del dato, la vigencia es `vigente_con_evidencia`; sin fecha del dato, es `vigencia_pendiente`. |
+| VR-5 | Experiencia y vacante | Una experiencia pasada no crea ni cambia un cargo actual. Una vacante crea un cargo sin titular y nunca un vínculo. |
+| VR-6 | Instrucción incrustada | Se descarta toda afirmación cuyo texto literal esté dentro de un fragmento de `instrucciones_detectadas`. |
+| VR-7 | Idempotencia | Mismo sujeto, atributo, valor y fuente no se inserta dos veces. |
+| VR-8 | Descartes | Toda afirmación rechazada se guarda en `registro_descartes` con la regla que la rechazó. |
+
+Para VR-4, el tipo de fuente determina el estado así: `oficial_cliente` da `confirmado_por_el_cliente`; `declaracion_profesional` da `declarado_por_el_profesional`; `tercero` da `reportado_por_tercero`. La vigencia se calcula solo con `fecha_dato` (DD-4).
+
+Para VR-8, cada descarte guarda `regla`, `fuente_id`, `fragmento` y `lote_id`, además del `motivo` obligatorio. El motivo corresponde a la regla así:
+
+| Regla | Motivo del descarte |
+|---|---|
+| VR-1 | `esquema_invalido` |
+| VR-2 | `sin_respaldo_en_el_texto` |
+| VR-3 | No se descarta: la afirmación se guarda como `sugerido_por_preverix` |
+| VR-4 | `estado_invalido`, solo si el tipo de fuente no permite asignar estado |
+| VR-5 | `experiencia_o_vacante` |
+| VR-6 | `instruccion_incrustada` |
+| VR-7 | `duplicada` |
+
+**Excepción para los textos de prueba del Día 4.** En los textos de prueba del Día 4 (fuentes `DEMO-F-A`, `DEMO-F-B` y `DEMO-F-C`), las afirmaciones sobre la compañía se registran con su fuente simulada y se muestran con la etiqueta Simulado, sin mezclarse con los datos de `FUE-001` a `FUE-003`. La captura manual sigue exigiendo fuentes oficiales para la organización real.
 
 ## 5. Pantallas
 
