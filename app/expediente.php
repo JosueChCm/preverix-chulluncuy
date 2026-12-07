@@ -1,47 +1,10 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/enum.php';
 
 session_start();
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
-}
-
-/**
- * Lee del schema los valores permitidos de una columna ENUM de expedientes,
- * para no repetirlos en el código.
- */
-function valores_enum(string $columna): array
-{
-    $consulta = db()->prepare(
-        'SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
-    );
-    $consulta->execute(['expedientes', $columna]);
-    $tipo = (string) $consulta->fetchColumn();
-    preg_match_all("/'((?:[^']|'')*)'/", $tipo, $coincidencias);
-    return array_map(static fn ($v) => str_replace("''", "'", $v), $coincidencias[1]);
-}
-
-/**
- * Etiqueta legible de un valor ENUM. Solo cambia lo que se muestra;
- * el valor que se envía y se guarda sigue siendo el del ENUM.
- * Los valores sin etiqueta propia se muestran con guiones bajos como espacios.
- */
-function etiqueta_enum(string $valor): string
-{
-    static $etiquetas = [
-        'estandar'              => 'Estándar',
-        'ampliada'              => 'Ampliada',
-        'desde_cero'            => 'Desde cero',
-        'continuidad'           => 'Continuidad',
-        'pagina_web_imprimible' => 'Página web imprimible',
-    ];
-    if (isset($etiquetas[$valor])) {
-        return $etiquetas[$valor];
-    }
-    $texto = str_replace('_', ' ', $valor);
-    return mb_strtoupper(mb_substr($texto, 0, 1)) . mb_substr($texto, 1);
 }
 
 /**
@@ -64,10 +27,10 @@ $campos_texto = [
 ];
 // Campos de lista obligatorios: valores tomados del ENUM.
 $campos_enum = [
-    'ruta'            => ['etiqueta' => 'Ruta',        'opciones' => valores_enum('ruta')],
-    'profundidad'     => ['etiqueta' => 'Profundidad', 'opciones' => valores_enum('profundidad')],
-    'modo'            => ['etiqueta' => 'Modo',        'opciones' => valores_enum('modo')],
-    'formato_reporte' => ['etiqueta' => 'Formato',     'opciones' => valores_enum('formato_reporte')],
+    'ruta'            => ['etiqueta' => 'Ruta',        'opciones' => valores_enum('expedientes', 'ruta')],
+    'profundidad'     => ['etiqueta' => 'Profundidad', 'opciones' => valores_enum('expedientes', 'profundidad')],
+    'modo'            => ['etiqueta' => 'Modo',        'opciones' => valores_enum('expedientes', 'modo')],
+    'formato_reporte' => ['etiqueta' => 'Formato',     'opciones' => valores_enum('expedientes', 'formato_reporte')],
 ];
 
 $vigente  = expediente_vigente();

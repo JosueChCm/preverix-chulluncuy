@@ -73,3 +73,22 @@ button, .boton {
     padding: .6rem 1.2rem; font: inherit; cursor: pointer; text-decoration: none;
 }
 .exito { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: .75rem 1rem; }
+
+.contenido-ancho { max-width: 1200px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+.filtros label { display: flex; flex-direction: column; font-weight: 600; font-size: .9rem; }
+.filtros select { padding: .4rem; border: 1px solid #bcccdc; border-radius: 4px; font: inherit; }
+.filtros .acciones { margin-top: 0; }
+td { vertical-align: top; }
+
+.etiqueta { display: inline-block; font-size: .75rem; font-weight: 700; padding: .05rem .4rem; border-radius: 3px; }
+.etiqueta-simulado { background: #e0e7ef; color: #334e68; }
+.etiqueta-sugerencia { background: #f0b429; color: #3d2a00; }
+
+.afirmaciones { list-style: none; margin: 0; padding: 0; }
+.afirmaciones li { padding: .35rem .5rem; margin-bottom: .35rem; border-left: 4px solid #9fb3c8; }
+/* Sugerido por PREVERIX: fondo amarillo, distinto de un hecho (INV-5). */
+.afirmaciones li.sugerencia { background: #fff3c4; border-left: 4px dashed #f0b429; }
+.estado, .vigencia, .fuente { font-size: .85rem; color: #52606d; }
+.vigencia-historico { text-decoration: line-through; }
+.vacio { color: #829ab1; font-style: italic; }
