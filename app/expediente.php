@@ -24,6 +24,27 @@ function valores_enum(string $columna): array
 }
 
 /**
+ * Etiqueta legible de un valor ENUM. Solo cambia lo que se muestra;
+ * el valor que se envía y se guarda sigue siendo el del ENUM.
+ * Los valores sin etiqueta propia se muestran con guiones bajos como espacios.
+ */
+function etiqueta_enum(string $valor): string
+{
+    static $etiquetas = [
+        'estandar'              => 'Estándar',
+        'ampliada'              => 'Ampliada',
+        'desde_cero'            => 'Desde cero',
+        'continuidad'           => 'Continuidad',
+        'pagina_web_imprimible' => 'Página web imprimible',
+    ];
+    if (isset($etiquetas[$valor])) {
+        return $etiquetas[$valor];
+    }
+    $texto = str_replace('_', ' ', $valor);
+    return mb_strtoupper(mb_substr($texto, 0, 1)) . mb_substr($texto, 1);
+}
+
+/**
  * Expediente vigente: fila no histórica de mayor versión.
  */
 function expediente_vigente(bool $bloquear = false): ?array
@@ -188,7 +209,7 @@ function error_campo(array $errores, string $campo): string
                     <dt><?= e($def['etiqueta']) ?></dt><dd><?= nl2br(e($vigente[$campo])) ?></dd>
                 <?php endforeach; ?>
                 <?php foreach ($campos_enum as $campo => $def): ?>
-                    <dt><?= e($def['etiqueta']) ?></dt><dd><?= e($vigente[$campo]) ?></dd>
+                    <dt><?= e($def['etiqueta']) ?></dt><dd><?= e(etiqueta_enum($vigente[$campo])) ?></dd>
                 <?php endforeach; ?>
             </dl>
             <p><a class="boton" href="expediente.php?editar=1">Editar</a></p>
@@ -221,7 +242,7 @@ function error_campo(array $errores, string $campo): string
                     <option value="">Selecciona…</option>
                     <?php foreach ($def['opciones'] as $opcion): ?>
                         <option value="<?= e($opcion) ?>" <?= ($valores[$campo] ?? '') === $opcion ? 'selected' : '' ?>>
-                            <?= e($opcion) ?>
+                            <?= e(etiqueta_enum($opcion)) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
