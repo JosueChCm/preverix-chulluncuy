@@ -50,9 +50,9 @@ if ($expediente) {
     <nav class="menu" aria-label="Pantallas">
         <a href="expediente.php">Expediente</a>
         <a href="directorio.php">Directorio</a>
-        <a href="detalle.php">Detalle</a>
         <a href="afirmacion.php">Afirmación</a>
     </nav>
+    <p class="nota">El detalle de un cargo o de una persona se abre desde el directorio.</p>
 </main>
 </body>
 </html>

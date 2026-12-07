@@ -92,3 +92,15 @@ td { vertical-align: top; }
 .estado, .vigencia, .fuente { font-size: .85rem; color: #52606d; }
 .vigencia-historico { text-decoration: line-through; }
 .vacio { color: #829ab1; font-style: italic; }
+
+.encabezado-seccion { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.atributo { border-top: 1px solid #d9e2ec; padding-top: .75rem; margin-top: 1rem; }
+.atributo h3 { margin: 0 0 .5rem; }
+.version { padding: .75rem 1rem; margin-bottom: .75rem; border-left: 4px solid #1f3a5f; background: #fff; }
+.version-cabecera { margin: 0 0 .5rem; }
+/* Versiones históricas en gris (INV-6). */
+.version-historica { border-left-color: #bcccdc; background: #f0f4f8; color: #829ab1; }
+.version.sugerencia { background: #fff3c4; border-left: 4px dashed #f0b429; }
+.version-historica.sugerencia { background: #f7f1dc; }
+.etiqueta-vigente { background: #2e7d32; color: #fff; }
+.etiqueta-historica { background: #bcccdc; color: #334e68; }
