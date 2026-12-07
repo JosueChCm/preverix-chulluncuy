@@ -104,8 +104,10 @@ CREATE TABLE fuentes (
   CONSTRAINT fk_fuentes_cita FOREIGN KEY (cita_fuente_id)
     REFERENCES fuentes (id) ON DELETE RESTRICT,
   CONSTRAINT chk_fuentes_autor CHECK (autor <> ''),
+  -- INV-4: rechaza '0000-00-00' aunque el servidor no esté en modo estricto
+  CONSTRAINT chk_fuentes_consultado_en CHECK (consultado_en >= '1900-01-01'),
   CONSTRAINT chk_fuentes_simulado CHECK (es_simulado IN (0,1)),
-  CONSTRAINT chk_fuentes_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE 'DEMO-%')
+  CONSTRAINT chk_fuentes_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -133,8 +135,11 @@ CREATE TABLE cargos (
     REFERENCES sedes (id) ON DELETE RESTRICT,
   CONSTRAINT fk_cargos_celda FOREIGN KEY (celda_matriz_id)
     REFERENCES celdas_matriz (id) ON DELETE RESTRICT,
+  -- INV-2: título original e idioma nunca vacíos
+  CONSTRAINT chk_cargos_titulo_original CHECK (titulo_original <> ''),
+  CONSTRAINT chk_cargos_idioma CHECK (idioma <> ''),
   CONSTRAINT chk_cargos_simulado CHECK (es_simulado IN (0,1)),
-  CONSTRAINT chk_cargos_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE 'DEMO-%')
+  CONSTRAINT chk_cargos_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -152,7 +157,7 @@ CREATE TABLE personas (
   CONSTRAINT fk_personas_fuente FOREIGN KEY (fuente_oficial_id)
     REFERENCES fuentes (id) ON DELETE RESTRICT,
   CONSTRAINT chk_personas_simulada CHECK (es_simulada IN (0,1)),
-  CONSTRAINT chk_personas_demo CHECK (es_simulada = 0 OR identificador REGEXP '^DEMO-[0-9]{3}$'),
+  CONSTRAINT chk_personas_demo CHECK (es_simulada = 0 OR identificador REGEXP BINARY '^DEMO-[0-9]{3}$'),
   CONSTRAINT chk_personas_real_con_fuente CHECK (es_simulada = 1 OR fuente_oficial_id IS NOT NULL)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -192,16 +197,18 @@ CREATE TABLE afirmaciones (
   atributo         VARCHAR(255) NOT NULL,
   valor            TEXT NOT NULL,
   cita_literal     TEXT NOT NULL,
+  -- INV-5: el primer valor del ENUM es el que MariaDB usa si se omite la columna;
+  -- por eso va primero el estado más prudente.
   estado_evidencia ENUM(
+                     'pendiente_o_en_conflicto',
                      'confirmado_por_el_cliente',
                      'declarado_por_el_profesional',
                      'corroborado_por_fuentes_independientes',
                      'reportado_por_tercero',
                      'sugerido_por_preverix',
-                     'pendiente_o_en_conflicto',
                      'validado_por_el_usuario'
                    ) NOT NULL,
-  estado_vigencia  ENUM('vigente_con_evidencia','vigencia_pendiente','historico') NOT NULL,
+  estado_vigencia  ENUM('vigencia_pendiente','vigente_con_evidencia','historico') NOT NULL,
   version          INT UNSIGNED NOT NULL DEFAULT 1,
   anterior_id      INT UNSIGNED NULL,
   es_historico     TINYINT(1) NOT NULL DEFAULT 0,
@@ -212,7 +219,10 @@ CREATE TABLE afirmaciones (
     REFERENCES fuentes (id) ON DELETE RESTRICT,
   CONSTRAINT fk_afirmaciones_anterior FOREIGN KEY (anterior_id)
     REFERENCES afirmaciones (id) ON DELETE RESTRICT,
-  CONSTRAINT chk_afirmaciones_historico CHECK (es_historico IN (0,1))
+  CONSTRAINT chk_afirmaciones_historico CHECK (es_historico IN (0,1)),
+  -- INV-5: rechaza el valor vacío que MariaDB guarda sin modo estricto
+  CONSTRAINT chk_afirmaciones_evidencia CHECK (estado_evidencia <> ''),
+  CONSTRAINT chk_afirmaciones_vigencia CHECK (estado_vigencia <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -325,7 +335,11 @@ BEGIN
   END IF;
 END$$
 
--- INV-6: filas históricas inmutables
+-- ---------------------------------------------------------------------
+-- INV-6: versionado. Una fila histórica no cambia nunca. Una fila vigente
+-- solo admite el UPDATE que la marca como histórica (es_historico 0 -> 1 y,
+-- en afirmaciones, estado_vigencia -> historico). Ninguna fila se borra.
+-- ---------------------------------------------------------------------
 CREATE TRIGGER trg_expedientes_historico
 BEFORE UPDATE ON expedientes
 FOR EACH ROW
@@ -333,6 +347,15 @@ BEGIN
   IF OLD.es_historico = 1 THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INV-6: no se puede modificar una fila historica de expedientes';
+  END IF;
+  IF NOT (NEW.id <=> OLD.id AND NEW.cliente <=> OLD.cliente AND NEW.pais <=> OLD.pais
+          AND NEW.oferta <=> OLD.oferta AND NEW.ruta <=> OLD.ruta AND NEW.objetivo <=> OLD.objetivo
+          AND NEW.profundidad <=> OLD.profundidad AND NEW.modo <=> OLD.modo
+          AND NEW.formato_reporte <=> OLD.formato_reporte AND NEW.version <=> OLD.version
+          AND NEW.anterior_id <=> OLD.anterior_id AND NEW.creado_en <=> OLD.creado_en
+          AND NEW.es_historico IN (0, 1)) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: un expediente vigente solo admite marcarse historico; corrige con una version nueva';
   END IF;
 END$$
 
@@ -344,6 +367,17 @@ BEGIN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INV-6: no se puede modificar una fila historica de afirmaciones';
   END IF;
+  IF NOT (NEW.id <=> OLD.id AND NEW.fuente_id <=> OLD.fuente_id
+          AND NEW.entidad_tipo <=> OLD.entidad_tipo AND NEW.entidad_id <=> OLD.entidad_id
+          AND NEW.atributo <=> OLD.atributo AND NEW.valor <=> OLD.valor
+          AND NEW.cita_literal <=> OLD.cita_literal AND NEW.estado_evidencia <=> OLD.estado_evidencia
+          AND NEW.version <=> OLD.version AND NEW.anterior_id <=> OLD.anterior_id
+          AND NEW.creado_en <=> OLD.creado_en
+          AND ((NEW.es_historico = 0 AND NEW.estado_vigencia <=> OLD.estado_vigencia)
+               OR (NEW.es_historico = 1 AND NEW.estado_vigencia = 'historico'))) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: una afirmacion vigente solo admite es_historico = 1 con estado_vigencia = historico';
+  END IF;
 END$$
 
 CREATE TRIGGER trg_vinculos_historico
@@ -353,6 +387,14 @@ BEGIN
   IF OLD.es_historico = 1 THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INV-6: no se puede modificar una fila historica de vinculos';
+  END IF;
+  IF NOT (NEW.id <=> OLD.id AND NEW.persona_id <=> OLD.persona_id
+          AND NEW.organizacion_id <=> OLD.organizacion_id AND NEW.cargo_id <=> OLD.cargo_id
+          AND NEW.fecha_inicio <=> OLD.fecha_inicio AND NEW.fecha_fin <=> OLD.fecha_fin
+          AND NEW.version <=> OLD.version AND NEW.anterior_id <=> OLD.anterior_id
+          AND NEW.es_historico IN (0, 1)) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: un vinculo vigente solo admite marcarse historico; corrige con una version nueva';
   END IF;
 END$$
 
@@ -364,6 +406,15 @@ BEGIN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INV-6: no se puede modificar una fila historica de acciones';
   END IF;
+  IF NOT (NEW.id <=> OLD.id AND NEW.expediente_id <=> OLD.expediente_id
+          AND NEW.tipo <=> OLD.tipo AND NEW.responsable <=> OLD.responsable
+          AND NEW.fecha <=> OLD.fecha AND NEW.canal <=> OLD.canal AND NEW.estado <=> OLD.estado
+          AND NEW.fuente_id <=> OLD.fuente_id AND NEW.resultado <=> OLD.resultado
+          AND NEW.version <=> OLD.version AND NEW.anterior_id <=> OLD.anterior_id
+          AND NEW.es_historico IN (0, 1)) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: una accion vigente solo admite marcarse historica; corrige con una version nueva';
+  END IF;
 END$$
 
 CREATE TRIGGER trg_validaciones_historico
@@ -373,6 +424,120 @@ BEGIN
   IF OLD.es_historico = 1 THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INV-6: no se puede modificar una fila historica de validaciones';
+  END IF;
+  IF NOT (NEW.id <=> OLD.id AND NEW.afirmacion_id <=> OLD.afirmacion_id
+          AND NEW.nota <=> OLD.nota AND NEW.version <=> OLD.version
+          AND NEW.anterior_id <=> OLD.anterior_id AND NEW.creado_en <=> OLD.creado_en
+          AND NEW.es_historico IN (0, 1)) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: una validacion vigente solo admite marcarse historica; corrige con una version nueva';
+  END IF;
+END$$
+
+CREATE TRIGGER trg_expedientes_no_borrar
+BEFORE DELETE ON expedientes
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'INV-6: no se borran expedientes; una correccion crea una version nueva';
+END$$
+
+CREATE TRIGGER trg_afirmaciones_no_borrar
+BEFORE DELETE ON afirmaciones
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'INV-6: no se borran afirmaciones; una correccion crea una version nueva';
+END$$
+
+CREATE TRIGGER trg_vinculos_no_borrar
+BEFORE DELETE ON vinculos
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'INV-6: no se borran vinculos; una correccion crea una version nueva';
+END$$
+
+CREATE TRIGGER trg_acciones_no_borrar
+BEFORE DELETE ON acciones
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'INV-6: no se borran acciones; una correccion crea una version nueva';
+END$$
+
+CREATE TRIGGER trg_validaciones_no_borrar
+BEFORE DELETE ON validaciones
+FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'INV-6: no se borran validaciones; una correccion crea una version nueva';
+END$$
+
+-- ---------------------------------------------------------------------
+-- Regla de datos (INV-8): un registro simulado solo se respalda con fuentes
+-- simuladas, y una persona real solo con una fuente oficial real del cliente.
+-- ---------------------------------------------------------------------
+CREATE TRIGGER trg_afirmaciones_regla_datos
+BEFORE INSERT ON afirmaciones
+FOR EACH ROW
+BEGIN
+  DECLARE v_entidad_simulada TINYINT DEFAULT NULL;
+  DECLARE v_fuente_simulada  TINYINT DEFAULT NULL;
+
+  -- La entidad polimórfica debe existir (DD-2). Subconsulta escalar: NULL si no hay fila.
+  CASE NEW.entidad_tipo
+    WHEN 'organizacion' THEN
+      SET v_entidad_simulada = (SELECT 0 FROM organizaciones WHERE id = NEW.entidad_id);
+    WHEN 'sede' THEN
+      SET v_entidad_simulada = (SELECT 0 FROM sedes WHERE id = NEW.entidad_id);
+    WHEN 'cargo' THEN
+      SET v_entidad_simulada = (SELECT es_simulado FROM cargos WHERE id = NEW.entidad_id);
+    WHEN 'persona' THEN
+      SET v_entidad_simulada = (SELECT es_simulada FROM personas WHERE id = NEW.entidad_id);
+    WHEN 'vinculo' THEN
+      -- Un vínculo es simulado si su persona o su cargo lo son.
+      SET v_entidad_simulada = (SELECT GREATEST(p.es_simulada, COALESCE(c.es_simulado, 0))
+                                  FROM vinculos v
+                                  JOIN personas p ON p.id = v.persona_id
+                                  LEFT JOIN cargos c ON c.id = v.cargo_id
+                                 WHERE v.id = NEW.entidad_id);
+    ELSE
+      SET v_entidad_simulada = NULL;
+  END CASE;
+
+  IF v_entidad_simulada IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-1/DD-2: la afirmacion apunta a una entidad que no existe (entidad_tipo, entidad_id)';
+  END IF;
+
+  -- Si la fuente no existe, la clave foránea fk_afirmaciones_fuente la rechaza (INV-1).
+  SET v_fuente_simulada = (SELECT es_simulado FROM fuentes WHERE id = NEW.fuente_id);
+  IF v_entidad_simulada = 1 AND v_fuente_simulada = 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-8: un registro simulado solo puede apuntar a una fuente simulada (DEMO-)';
+  END IF;
+END$$
+
+CREATE TRIGGER trg_personas_regla_datos_ins
+BEFORE INSERT ON personas
+FOR EACH ROW
+BEGIN
+  IF NEW.es_simulada = 0 AND NOT COALESCE(
+       (SELECT es_simulado = 0 AND tipo = 'oficial_cliente' FROM fuentes WHERE id = NEW.fuente_oficial_id), 0) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-8: una persona real requiere una fuente oficial real del cliente en fuente_oficial_id';
+  END IF;
+END$$
+
+CREATE TRIGGER trg_personas_regla_datos_upd
+BEFORE UPDATE ON personas
+FOR EACH ROW
+BEGIN
+  IF NEW.es_simulada = 0 AND NOT COALESCE(
+       (SELECT es_simulado = 0 AND tipo = 'oficial_cliente' FROM fuentes WHERE id = NEW.fuente_oficial_id), 0) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-8: una persona real requiere una fuente oficial real del cliente en fuente_oficial_id';
   END IF;
 END$$
 
