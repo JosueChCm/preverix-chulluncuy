@@ -142,8 +142,8 @@ erDiagram
         char idioma "es en"
         varchar titulo_normalizado
         varchar titulo_traducido "nullable"
-        enum familia
-        enum nivel
+        enum familia "nullable E8"
+        enum nivel "nullable E8"
         datetime creado_en
     }
     personas {
@@ -233,7 +233,7 @@ erDiagram
 | Entidad | Tabla | Restricción obligatoria y cómo se cumple |
 |---|---|---|
 | Organización | `organizaciones` | Alias en español e inglés en `alias_es` y `alias_en`, junto con `razon_social`, `nombre_comercial` y `dominio_oficial` |
-| Cargo | `cargos` | `titulo_original`, `idioma` y `titulo_traducido` en campos separados; `familia` y `nivel`; puede existir sin fila en `vinculos` |
+| Cargo | `cargos` | `titulo_original`, `idioma` y `titulo_traducido` en campos separados; `familia` y `nivel`, nulos mientras la fuente no los escriba (E8); puede existir sin fila en `vinculos` |
 | Persona | `personas` | `identificador` con CHECK `^DEMO-[0-9]{3}$` cuando `es_simulada = 1`; no tiene campo de texto cargo ni columnas de contacto |
 | Vínculo | `vinculos` | Relaciona persona y organización; `cargo_id`, `fecha_inicio` y `fecha_fin` son opcionales |
 | Fuente | `fuentes` | `consultado_en` NOT NULL; `fecha_dato` admite NULL; `autor` no vacío |
@@ -280,7 +280,7 @@ Una corrección inserta una fila nueva con la versión siguiente, guarda en `ant
 - `afirmaciones`: `fuente_id` NOT NULL con llave foránea a `fuentes`; ENUM obligatorios en `estado_evidencia` y `estado_vigencia`, con CHECK de que no queden vacíos; trigger `trg_afirmaciones_regla_datos` que exige que la entidad exista y rechaza una fuente real para un registro simulado. El trigger no restringe la fuente de las afirmaciones sobre la organización (ver la excepción de la sección 4.5).
 - `fuentes`: `consultado_en` NOT NULL con CHECK `consultado_en >= '1900-01-01'`; CHECK `autor <> ''`; CHECK `es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'`; CHECK `tipo = 'declaracion_profesional' OR (url IS NOT NULL AND dominio IS NOT NULL)`; CHECK `tipo <> ''`.
 - `personas`: CHECK `es_simulada = 0 OR identificador REGEXP BINARY '^DEMO-[0-9]{3}$'`; CHECK `es_simulada = 1 OR fuente_oficial_id IS NOT NULL`; triggers que exigen una fuente oficial real del cliente para una persona real.
-- `cargos`: CHECK de `titulo_original` e `idioma` no vacíos; CHECK `es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'`; trigger `trg_cargos_titulo_original` que rechaza cambios en `titulo_original`.
+- `cargos`: CHECK de `titulo_original` e `idioma` no vacíos; `familia` y `nivel` admiten nulo, con CHECK `familia IS NULL OR familia <> ''` y `nivel IS NULL OR nivel <> ''` (E8); CHECK `es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'`; trigger `trg_cargos_titulo_original` que rechaza cambios en `titulo_original`.
 - `registro_descartes`: `fuente_id` nulo con llave foránea RESTRICT a `fuentes`; CHECK `motivo <> ''`; CHECK `regla IS NULL OR regla <> ''`.
 - `llamadas_ia` y `prompts_usados`: CHECK `componente <> ''`.
 - Los CHECK `<> ''` rechazan el valor vacío que MySQL guarda en un ENUM cuando recibe un valor inválido fuera del modo estricto.
@@ -443,6 +443,13 @@ Reglas: pertinencia y confianza son valores separados; un paso sin fuente lleva 
 
 Proceso Python en `mcp/` con las herramientas `consultar_expediente`, `consultar_directorio`, `consultar_matriz`, `consultar_fuentes`, `consultar_afirmaciones` y `consultar_acciones`. Se conecta con `preverix_ro`; MySQL rechaza cualquier escritura.
 
+**Enmienda E12. Alcance del servidor MCP en el MVP del Día 4.** Para el MVP del Día 4, el servidor MCP (`mcp/servidor.py`) expone solo dos herramientas de solo lectura, conectadas con el usuario `preverix_ro`:
+
+- `buscar_cargos(texto, familia opcional)`: cargos cuyo título original o traducción contiene el texto, con familia y nivel o Sin clasificar, sede y el estado de evidencia vigente de su título.
+- `ver_afirmaciones(tipo_entidad, id_o_nombre)`: afirmaciones vigentes de una entidad con su fuente.
+
+Las herramientas restantes del catálogo, de `consultar_expediente` a `consultar_acciones`, quedan como diseño futuro. Las dos herramientas usan solo SELECT con parámetros, un máximo de 50 filas y una transacción de solo lectura, y ocultan correos y números de 7 dígitos o más en los textos que vienen de las fuentes (INV-8).
+
 ### 4.5 Verificador
 
 El verificador recibe la salida del extractor y decide qué se guarda. Es código en PHP: no usa ningún modelo ni hace llamadas a la API. Las llamadas del extractor se cuentan en `llamadas_ia` con su `lote_id`, y el texto verificado se guarda en `fuentes.texto_fuente`.
@@ -460,6 +467,12 @@ El verificador recibe la salida del extractor y decide qué se guarda. Es códig
 
 Para VR-4, el tipo de fuente determina el estado así: `oficial_cliente` da `confirmado_por_el_cliente`; `declaracion_profesional` da `declarado_por_el_profesional`; `tercero` da `reportado_por_tercero`. La vigencia se calcula solo con `fecha_dato` (DD-4).
 
+Para VR-5, una propuesta con `es_vacante = true` se trata según su sujeto:
+
+- Sobre un cargo, como el título, la sede o una función de la vacante: no se descarta. Crea el cargo si no existe, o se suma al cargo existente, y el cargo queda sin titular porque nunca recibe un vínculo. El estado y la vigencia los asigna VR-4 como a cualquier otra propuesta. `es_vacante` no se guarda en ninguna columna.
+- Un vínculo, o cualquier propuesta sobre una persona: se descarta con `experiencia_o_vacante`, porque una vacante no tiene titular.
+- Sobre la organización o un área: sigue el mapa de atributos como cualquier otra propuesta.
+
 Para VR-8, cada descarte guarda `regla`, `fuente_id`, `fragmento` y `lote_id`, además del `motivo` obligatorio. El motivo corresponde a la regla así:
 
 | Regla | Motivo del descarte |
@@ -473,6 +486,62 @@ Para VR-8, cada descarte guarda `regla`, `fuente_id`, `fragmento` y `lote_id`, a
 | VR-7 | `duplicada` |
 
 **Excepción para los textos de prueba del Día 4.** En los textos de prueba del Día 4 (fuentes `DEMO-F-A`, `DEMO-F-B` y `DEMO-F-C`), las afirmaciones sobre la compañía se registran con su fuente simulada y se muestran con la etiqueta Simulado, sin mezclarse con los datos de `FUE-001` a `FUE-003`. La captura manual sigue exigiendo fuentes oficiales para la organización real.
+
+#### Implementación del verificador
+
+El verificador está en `app/verificador/` y lo llama `app/extraer.php` justo después del extractor. Todo el lote va en una sola transacción, con la fila de la fuente bloqueada por `SELECT ... FOR UPDATE`; si algo falla, rollback completo, descartes incluidos. Orden: VR-1 sobre la respuesta completa; por propuesta VR-6, VR-2, VR-5, mapa de atributos, VR-4 y VR-3; después la resolución de entidades y, antes de cada inserción, VR-7. Cada rechazo pasa por VR-8.
+
+| Regla | Archivo | Función |
+|---|---|---|
+| VR-1 | `app/verificador/vr1_esquema.php` | `vr1_validar_esquema()`; el cliente `app/ia/extractor.php` la usa para su único reintento |
+| VR-2 | `app/verificador/vr2_literalidad.php` | `vr2_literal_en_fuente()` |
+| VR-3 | `app/verificador/vr3_inferencia.php` | `vr3_es_sugerencia()` |
+| VR-4 | `app/verificador/vr4_estado_vigencia.php` | `vr4_estado_evidencia()`, `vr4_vigencia()`, `vr4_fuente_permite_crear()` y `vr4_fuente_permite_entidad()` |
+| VR-5 | `app/verificador/vr5_experiencia_vacante.php` | `vr5_rechaza()` |
+| VR-6 | `app/verificador/vr6_instruccion.php` | `vr6_es_instruccion()` |
+| VR-7 | `app/verificador/vr7_idempotencia.php` | `vr7_ya_existe()` |
+| VR-8 | `app/verificador/vr8_descartes.php` | `vr8_registrar_descarte()` |
+
+La orquestación está en `app/verificador/verificador.php`, función `verificar_lote()`; la búsqueda y creación de entidades, en `app/verificador/resolucion.php`; los mapas, en `app/verificador/atributos.php`.
+
+**Enmienda E7. Lista cerrada de atributos en PHP.** La constante `MAPA_ATRIBUTOS` traduce el atributo del extractor al nombre de la base según el sujeto. La base no cambia: `afirmaciones.atributo` sigue siendo texto libre.
+
+| Sujeto | Del extractor | En la base |
+|---|---|---|
+| cargo | `titulo`, `familia`, `nivel`, `sede`, `funcion` | `titulo_original`, `familia`, `nivel`, `sede`, `funcion` |
+| persona | `titulo` | `titulo_declarado`, más `titulo_declarado_idioma` y `titulo_declarado_traduccion` |
+| persona | `vinculo` | `ocupa_cargo` sobre el vínculo si el valor es un cargo; `responsable_de_area` si es un área |
+| persona | `experiencia` | `experiencia` |
+| organización del expediente | `canal` | `canal_registro_proveedores` |
+| área | `sede` | `area` sobre la entidad sede, con el nombre del área como valor |
+| área | `funcion` | `funcion_de_area` sobre la organización, con el valor `Área: función` |
+
+Una combinación fuera del mapa, o un vínculo cuyo valor es la propia organización, se descarta con VR-1 y `esquema_invalido`, porque no cumple el contrato del extractor.
+
+**Enmienda E8. `cargos.familia` y `cargos.nivel` admiten nulo.** Antes eran NOT NULL y ningún texto de prueba los escribe. El verificador solo llena estas columnas con una propuesta que no es inferencia; una familia o un nivel inferidos quedan como afirmación `sugerido_por_preverix`. Las pantallas muestran Sin clasificar.
+
+**Enmienda E9. Creación de entidades.**
+
+- La persona se busca por `nombre_visible` exacto y el cargo por organización y `titulo_original` exacto, ambos con espacios normalizados. Solo se crean si el nombre o el título aparecen literales en la fuente; si no, VR-2 descarta sus propuestas.
+- En esta fase el verificador solo crea entidades simuladas, desde una fuente simulada: personas con el siguiente `DEMO-NNN`, cargos con el siguiente `DEMO-Cnn` y vínculos en versión 1. Los números se toman con `FOR UPDATE`.
+- Una persona simulada debe llevar la marca `DEMO` al inicio del nombre.
+- Una entidad nueva pedida por una fuente real, o una persona sin la marca, se descarta con VR-4 y `estado_invalido`: la fuente no permite registrarla. Lo mismo una afirmación sobre una entidad simulada con una fuente real (INV-8), que el trigger rechazaría.
+- Un cargo que ya existe no se modifica.
+- Si la fuente no tenía `texto_fuente`, el verificador lo guarda dentro de la misma transacción.
+
+**Enmienda E10. Vínculos, títulos declarados, áreas y sedes.**
+
+- Vínculo con un cargo: fila en `vinculos` con `cargo_id`, respaldada por la afirmación `ocupa_cargo` sobre el vínculo, con el valor `Nombre ocupa DEMO-Cnn`.
+- Vínculo con un área: fila en `vinculos` sin cargo y afirmación `responsable_de_area` con el nombre del área tal como figura; no se crea ningún cargo.
+- Un vínculo marcado como inferencia no crea fila: queda como `vinculo_sugerido` sobre la persona.
+- Título declarado por el profesional: tres afirmaciones sobre la persona con la misma cita: el original, el idioma y la traducción. La traducción la escribe el modelo, así que recibe `sugerido_por_preverix`. No se crea ningún cargo.
+- Un título de cargo que no aparece literal no crea un cargo (INV-2): queda como `cargo_sugerido` sobre la organización.
+- Sedes: la constante `MAPA_SEDES` asigna `mina` a `operaciones` y `lima` a `corporativo`. Se usa para la sede de un área y para `cargos.sede_id`.
+- VR-6 descarta también la propuesta cuyo literal contiene una instrucción detectada completa, no solo la que está dentro de ella.
+- VR-7 compara contra todas las versiones, también las históricas, para que un valor ya corregido no vuelva a entrar.
+- VR-8 no repite un descarte con el mismo lote, regla, fuente, propuesta y fragmento. Procesar otra vez el mismo texto da cero altas en personas, cargos, vínculos y afirmaciones; la segunda vez registra los descartes `duplicada` y desde la tercera no agrega nada.
+
+**Enmienda E11. Instrucciones detectadas en el registro de descartes.** Antes, una instrucción detectada solo servía para descartar las propuestas que la citaban. Ahora, además, cada elemento de `instrucciones_detectadas` se guarda en `registro_descartes` con regla `VR-6`, motivo `instruccion_incrustada`, la fuente analizada, el lote y `fragmento` igual al texto de la instrucción; `texto_afirmacion` es `Instrucción incrustada detectada por el extractor`. Nunca se crea una afirmación a partir de ella. Si la misma instrucción, comparada tras normalizar espacios, ya está registrada para esa fuente en cualquier lote, no se inserta otra vez. La pantalla la muestra en Descartadas, la cuenta en Descartes y marca con Ya estaba registrada la que no se insertó. La función es `vr6_registrar_instruccion()` en `app/verificador/vr6_instruccion.php`.
 
 ## 5. Pantallas
 

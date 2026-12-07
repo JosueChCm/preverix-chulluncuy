@@ -1,19 +1,24 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../verificador/normalizar.php';
+require_once __DIR__ . '/../verificador/vr1_esquema.php';
 
 /*
  * Cliente del extractor (design.md §4.1). Llama a Gemini y devuelve las
- * propuestas del modelo SIN verificar: no escribe ninguna afirmación.
- * Solo escribe en llamadas_ia y prompts_usados.
+ * propuestas del modelo SIN verificar: no escribe ninguna afirmación; eso lo
+ * decide el verificador (app/verificador/). Solo escribe en llamadas_ia y prompts_usados.
+ * El esquema se valida con vr1_validar_esquema (VR-1).
  *
  * La clave de la API se lee del .env de la raíz y solo viaja en la cabecera
  * x-goog-api-key: nunca va en la URL, en los mensajes de error ni en registros.
  */
 
 const EXTRACTOR_PROMPT  = __DIR__ . '/../../prompts/extractor_v2.md';
-const EXTRACTOR_ESQUEMA = __DIR__ . '/../../schemas/extractor.json';
 const EXTRACTOR_ENV     = __DIR__ . '/../../.env';
 const GEMINI_URL        = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent';
+const EXTRACTOR_LOG_DIR = __DIR__ . '/../logs';
+const EXTRACTOR_LOG     = EXTRACTOR_LOG_DIR . '/extractor.log';
+const EXTRACTOR_LOG_MAX = 500;
 
 /** Error de configuración o de archivos locales. Su mensaje nunca contiene la clave. */
 final class ExtractorConfigError extends RuntimeException {}
@@ -68,14 +73,6 @@ function extractor_config(): array
 }
 
 /**
- * Colapsa todo bloque de espacios, tabulaciones y saltos de línea en un espacio.
- */
-function normalizar_espacios(string $texto): string
-{
-    return trim((string) preg_replace('/\s+/u', ' ', $texto));
-}
-
-/**
  * Lote del texto: el mismo texto de la misma fuente da siempre el mismo lote.
  */
 function lote_del_texto(int $fuente_id, string $texto): string
@@ -126,73 +123,6 @@ function armar_mensaje_entrada(string $plantilla, string $organizacion, string $
     ]);
 }
 
-/** Lee schemas/extractor.json. */
-function cargar_esquema_extractor(): array
-{
-    $json    = is_file(EXTRACTOR_ESQUEMA) ? file_get_contents(EXTRACTOR_ESQUEMA) : false;
-    $esquema = $json === false ? null : json_decode($json, true);
-    if (!is_array($esquema)) {
-        throw new ExtractorConfigError('No se pudo leer schemas/extractor.json.');
-    }
-    return $esquema;
-}
-
-/**
- * Comprueba un valor contra el subconjunto de esquema que usa extractor.json:
- * type, properties, required, items, enum y nullable.
- *
- * @return string|null Descripción del primer incumplimiento, o null si cumple.
- */
-function validar_esquema(mixed $valor, array $esquema, string $ruta = 'raíz'): ?string
-{
-    if ($valor === null) {
-        return !empty($esquema['nullable']) ? null : "$ruta no admite null";
-    }
-    switch ($esquema['type'] ?? null) {
-        case 'object':
-            if (!is_array($valor) || ($valor !== [] && array_is_list($valor))) {
-                return "$ruta debe ser un objeto";
-            }
-            foreach ($esquema['required'] ?? [] as $campo) {
-                if (!array_key_exists($campo, $valor)) {
-                    return "$ruta no tiene el campo $campo";
-                }
-            }
-            foreach ($esquema['properties'] ?? [] as $campo => $sub) {
-                if (array_key_exists($campo, $valor)) {
-                    $error = validar_esquema($valor[$campo], $sub, "$ruta.$campo");
-                    if ($error !== null) {
-                        return $error;
-                    }
-                }
-            }
-            return null;
-        case 'array':
-            if (!is_array($valor) || !array_is_list($valor)) {
-                return "$ruta debe ser un arreglo";
-            }
-            foreach ($valor as $i => $elemento) {
-                $error = validar_esquema($elemento, $esquema['items'] ?? [], "{$ruta}[$i]");
-                if ($error !== null) {
-                    return $error;
-                }
-            }
-            return null;
-        case 'string':
-            if (!is_string($valor)) {
-                return "$ruta debe ser una cadena";
-            }
-            if (isset($esquema['enum']) && !in_array($valor, $esquema['enum'], true)) {
-                return "$ruta tiene un valor no admitido";
-            }
-            return null;
-        case 'boolean':
-            return is_bool($valor) ? null : "$ruta debe ser true o false";
-        default:
-            return "$ruta tiene un tipo de esquema no previsto";
-    }
-}
-
 /** Llamadas a la IA ya hechas en esta sesión. */
 function contar_llamadas_sesion(PDO $pdo, string $sesion_id): int
 {
@@ -218,11 +148,78 @@ function registrar_llamada(PDO $pdo, string $sesion_id, string $lote_id, string 
 }
 
 /**
- * Una sola petición a Gemini con salida JSON estructurada y temperatura 0.
+ * Registra un error del extractor en app/logs/extractor.log: fecha, código HTTP,
+ * error de cURL y mensaje de la API truncado a 500 caracteres.
+ * Nunca recibe el texto de la fuente ni la petición; la clave se borra por si
+ * la API la repitiera en su mensaje. Un fallo al escribir no interrumpe la pantalla.
+ */
+function registrar_error_extractor(array $config, int $http, string $error_curl, string $mensaje_api): void
+{
+    $limpiar = static function (string $texto) use ($config): string {
+        if ($config['clave'] !== '') {
+            $texto = str_replace($config['clave'], '[clave oculta]', $texto);
+        }
+        $texto = trim((string) preg_replace('/\s+/u', ' ', $texto));
+        return mb_strlen($texto, 'UTF-8') > EXTRACTOR_LOG_MAX
+            ? mb_substr($texto, 0, EXTRACTOR_LOG_MAX, 'UTF-8') . '…'
+            : $texto;
+    };
+    if (!is_dir(EXTRACTOR_LOG_DIR) && !@mkdir(EXTRACTOR_LOG_DIR, 0770, true)) {
+        return;
+    }
+    // La carpeta está dentro de htdocs: Apache no debe servirla.
+    $htaccess = EXTRACTOR_LOG_DIR . '/.htaccess';
+    if (!is_file($htaccess)) {
+        @file_put_contents($htaccess, "Require all denied" . PHP_EOL);
+    }
+    $fecha = (new DateTimeImmutable('now', new DateTimeZone('America/Lima')))->format('Y-m-d H:i:s');
+    $linea = sprintf(
+        "[%s] modelo=%s http=%d curl=%s api=%s" . PHP_EOL,
+        $fecha,
+        $config['modelo'],
+        $http,
+        $error_curl === '' ? '-' : $limpiar($error_curl),
+        $mensaje_api === '' ? '-' : $limpiar($mensaje_api)
+    );
+    @file_put_contents(EXTRACTOR_LOG, $linea, FILE_APPEND | LOCK_EX);
+}
+
+/**
+ * Mensaje de error que devuelve la API, o la causa de una respuesta 200 sin texto
+ * (bloqueo del prompt o candidato terminado sin contenido). Nunca incluye el texto generado.
+ */
+function mensaje_error_api(string|false $respuesta): string
+{
+    if (!is_string($respuesta) || $respuesta === '') {
+        return '';
+    }
+    $datos = json_decode($respuesta, true);
+    if (!is_array($datos)) {
+        return 'Respuesta no JSON de ' . strlen($respuesta) . ' bytes';
+    }
+    if (isset($datos['error'])) {
+        return trim(($datos['error']['status'] ?? '') . ' ' . ($datos['error']['message'] ?? ''));
+    }
+    $partes = [];
+    if (isset($datos['promptFeedback']['blockReason'])) {
+        $partes[] = 'blockReason=' . $datos['promptFeedback']['blockReason'];
+    }
+    if (isset($datos['candidates'][0]['finishReason'])) {
+        $partes[] = 'finishReason=' . $datos['candidates'][0]['finishReason'];
+    }
+    return $partes === [] ? 'Respuesta sin candidatos' : 'Respuesta sin texto: ' . implode(' ', $partes);
+}
+
+/**
+ * Una sola petición a Gemini con salida JSON estructurada y razonamiento bajo
+ * (thinkingConfig.thinkingLevel = low). Sin temperature, top_p ni top_k: los
+ * modelos nuevos los consideran obsoletos. Tiempo máximo: 60 segundos.
+ * Un 503 o un 429 se tratan como cualquier error de la API: se registran y se
+ * devuelve null, sin reintento automático; la pantalla ofrece Reintentar.
  *
  * @return string|null Texto de la respuesta del modelo, o null ante cualquier
- *                     error de red o de la API. El motivo no se devuelve ni se
- *                     registra, para no arrastrar la petición ni la clave.
+ *                     error de red o de la API. La causa va a app/logs/extractor.log
+ *                     (registrar_error_extractor), nunca a la pantalla.
  */
 function llamar_gemini(array $config, string $sistema, string $mensaje, array $esquema): ?string
 {
@@ -230,9 +227,9 @@ function llamar_gemini(array $config, string $sistema, string $mensaje, array $e
         'system_instruction' => ['parts' => [['text' => $sistema]]],
         'contents'           => [['role' => 'user', 'parts' => [['text' => $mensaje]]]],
         'generationConfig'   => [
-            'temperature'      => 0,
             'responseMimeType' => 'application/json',
             'responseSchema'   => $esquema,
+            'thinkingConfig'   => ['thinkingLevel' => 'low'],
         ],
     ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
@@ -243,36 +240,48 @@ function llamar_gemini(array $config, string $sistema, string $mensaje, array $e
         CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'x-goog-api-key: ' . $config['clave']],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT        => 90,
+        CURLOPT_TIMEOUT        => 60,
     ]);
-    $respuesta = curl_exec($ch);
-    $http      = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    // Nunca se espera a la API con la sesión bloqueada; quien llama la reabre si necesita guardar algo.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    $respuesta  = curl_exec($ch);
+    $http       = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $error_curl = curl_errno($ch) !== 0 ? 'cURL ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
     curl_close($ch);
 
     if (!is_string($respuesta) || $http !== 200) {
+        registrar_error_extractor($config, $http, $error_curl, mensaje_error_api($respuesta));
         return null;
     }
     $datos = json_decode($respuesta, true);
     $texto = $datos['candidates'][0]['content']['parts'][0]['text'] ?? null;
-    return is_string($texto) ? $texto : null;
+    if (!is_string($texto)) {
+        registrar_error_extractor($config, $http, $error_curl, mensaje_error_api($respuesta));
+        return null;
+    }
+    return $texto;
 }
 
 /**
  * Pide las afirmaciones al extractor: un intento y, si la respuesta no es JSON
  * válido o no cumple el esquema, un único reintento.
  *
- * @return array{estado: string, datos?: array, version?: string, llamadas: int}
- *   estado: ok | limite | error_api | respuesta_invalida
+ * @return array{estado: string, datos?: array, respuesta?: string, version?: string, llamadas: int}
+ *   estado: ok | limite | error_api | respuesta_invalida. Con respuesta_invalida,
+ *   'respuesta' trae el último texto del modelo para el descarte de VR-1.
  */
 function extraer_afirmaciones(PDO $pdo, string $sesion_id, string $lote_id,
                               string $organizacion, string $tipo_fuente, string $texto): array
 {
     $config  = extractor_config();
     $prompt  = cargar_prompt_extractor();
-    $esquema = cargar_esquema_extractor();
+    $esquema = vr1_cargar_esquema();
     $mensaje = armar_mensaje_entrada($prompt['plantilla'], $organizacion, $tipo_fuente, $texto);
 
-    $llamadas = 0;
+    $llamadas  = 0;
+    $respuesta = null;
     for ($intento = 1; $intento <= 2; $intento++) {
         // Contador: se comprueba antes de cada llamada, también antes del reintento.
         if (contar_llamadas_sesion($pdo, $sesion_id) >= $config['limite']) {
@@ -287,10 +296,10 @@ function extraer_afirmaciones(PDO $pdo, string $sesion_id, string $lote_id,
             return ['estado' => 'error_api', 'llamadas' => $llamadas];
         }
         $datos = json_decode($respuesta, true);
-        if (json_last_error() === JSON_ERROR_NONE && validar_esquema($datos, $esquema) === null) {
+        if (json_last_error() === JSON_ERROR_NONE && vr1_validar_esquema($datos, $esquema) === null) {
             return ['estado' => 'ok', 'datos' => $datos, 'version' => $prompt['version'], 'llamadas' => $llamadas];
         }
         // JSON inválido o fuera del esquema: el bucle hace un único reintento.
     }
-    return ['estado' => 'respuesta_invalida', 'llamadas' => $llamadas];
+    return ['estado' => 'respuesta_invalida', 'respuesta' => $respuesta, 'version' => $prompt['version'], 'llamadas' => $llamadas];
 }

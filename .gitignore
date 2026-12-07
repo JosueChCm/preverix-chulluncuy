@@ -3,5 +3,8 @@
 !.env.example
 node_modules/
 __pycache__/
-.vscode/
+.vscode/*
+!.vscode/mcp.json
 app/config.php
+app/logs/
+.venv-p4/

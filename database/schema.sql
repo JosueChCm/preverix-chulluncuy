@@ -132,8 +132,9 @@ CREATE TABLE cargos (
   idioma             ENUM('es','en') NOT NULL,
   titulo_normalizado VARCHAR(255) NULL,
   titulo_traducido   VARCHAR(255) NULL,
-  familia            ENUM('compras_de_bienes','materiales_y_almacenes','usuario_tecnico_mantenimiento') NOT NULL,
-  nivel              ENUM('gerencia','jefatura_o_superintendencia','profesional') NOT NULL,
+  -- E8: nulos mientras la fuente no los escriba; el verificador no guarda aquí una inferencia
+  familia            ENUM('compras_de_bienes','materiales_y_almacenes','usuario_tecnico_mantenimiento') NULL,
+  nivel              ENUM('gerencia','jefatura_o_superintendencia','profesional') NULL,
   creado_en          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_cargos_codigo (codigo),
@@ -147,7 +148,9 @@ CREATE TABLE cargos (
   CONSTRAINT chk_cargos_titulo_original CHECK (titulo_original <> ''),
   CONSTRAINT chk_cargos_idioma CHECK (idioma <> ''),
   CONSTRAINT chk_cargos_simulado CHECK (es_simulado IN (0,1)),
-  CONSTRAINT chk_cargos_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%')
+  CONSTRAINT chk_cargos_codigo_demo CHECK (es_simulado = 0 OR codigo LIKE BINARY 'DEMO-%'),
+  CONSTRAINT chk_cargos_familia CHECK (familia IS NULL OR familia <> ''),
+  CONSTRAINT chk_cargos_nivel CHECK (nivel IS NULL OR nivel <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------

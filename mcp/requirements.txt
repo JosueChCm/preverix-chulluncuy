@@ -1,0 +1,4 @@
+# Servidor MCP de PREVERIX. FastMCP existe en la serie 1.x del SDK oficial;
+# en la 2.x se renombró a MCPServer.
+mcp>=1.2,<2
+pymysql>=1.1

@@ -3,19 +3,21 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/layout.php';
 require_once __DIR__ . '/ia/extractor.php';
+require_once __DIR__ . '/verificador/verificador.php';
 
 /*
- * Pantalla Extraer afirmaciones. En esta fase NO se escribe ninguna
- * afirmación: se llama al extractor y se muestran sus propuestas sin
- * verificar. Las únicas escrituras son llamadas_ia y prompts_usados.
+ * Pantalla Extraer afirmaciones. Llama al extractor y, al terminar, pasa su
+ * respuesta al verificador (design.md §4.5), que decide en una sola
+ * transacción qué se guarda. Muestra las aceptadas con su estado y las
+ * descartadas con su regla y motivo. El verificador no llama a ningún modelo.
  */
 
 session_start();
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(32));
 }
-// Dos llamadas a Gemini pueden superar el límite por defecto de PHP.
-set_time_limit(240);
+// Dos llamadas a Gemini de hasta 120 s cada una, más la verificación.
+set_time_limit(300);
 
 const TIPOS_FUENTE = [
     'oficial_cliente'         => 'Oficial del cliente',
@@ -107,22 +109,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($errores === []) {
         $lote = lote_del_texto((int) $fuente['id'], $texto_envio);
+        $r = null;
+        // Libera el bloqueo de la sesión antes de esperar a Gemini, para que las demás
+        // pantallas no queden colgadas. $_SESSION sigue legible; después no se guarda
+        // nada en la sesión, así que no hace falta volver a abrirla.
+        $sesion_id = session_id();
+        session_write_close();
         try {
-            $r = extraer_afirmaciones(db(), session_id(), $lote, $organizacion, $fuente['tipo'], $texto_envio);
-            if ($r['estado'] === 'ok') {
-                $resultado = $r + ['fuente' => $fuente, 'lote' => $lote];
-            } elseif ($r['estado'] === 'limite') {
-                $fallo = 'Límite de llamadas alcanzado.';
-            } elseif ($r['estado'] === 'respuesta_invalida') {
-                $fallo = 'No se pudo analizar la fuente. La respuesta del modelo no cumplió el esquema, tampoco en el reintento.';
-            } else {
-                $fallo = 'No se pudo analizar la fuente.';
-            }
+            $r = extraer_afirmaciones(db(), $sesion_id, $lote, $organizacion, $fuente['tipo'], $texto_envio);
         } catch (ExtractorConfigError $e) {
             // Mensajes escritos en extractor.php: nunca incluyen la clave.
             $fallo = 'No se pudo analizar la fuente. ' . $e->getMessage();
         } catch (Throwable $e) {
             error_log('PREVERIX extraer: ' . get_class($e));
+            $fallo = 'No se pudo analizar la fuente.';
+        }
+
+        if ($r !== null && ($r['estado'] === 'ok' || $r['estado'] === 'respuesta_invalida')) {
+            try {
+                // Una respuesta inválida también pasa por el verificador: VR-1 la rechaza entera y VR-8 la registra.
+                $verificacion = verificar_lote(db(), (int) $fuente['id'], $texto_envio, $lote,
+                                               $r['datos'] ?? null, $r['respuesta'] ?? null);
+                $resultado = $r + ['fuente' => $fuente, 'lote' => $lote, 'verificacion' => $verificacion];
+                if ($r['estado'] === 'respuesta_invalida') {
+                    $fallo = 'No se pudo analizar la fuente. La respuesta del modelo no cumplió el esquema, tampoco en el reintento; '
+                           . 'VR-1 la rechazó completa.';
+                }
+            } catch (Throwable $e) {
+                error_log('PREVERIX verificador: ' . get_class($e));
+                $fallo = 'No se pudo completar la verificación. No se guardó nada de este texto.';
+            }
+        } elseif ($r !== null && $r['estado'] === 'limite') {
+            $fallo = 'Límite de llamadas alcanzado.';
+        } elseif ($r !== null) {
             $fallo = 'No se pudo analizar la fuente.';
         }
     }
@@ -142,7 +161,7 @@ function atributos_error_extraer(array $errores, string $campo): string
 
 layout_inicio('Extraer afirmaciones', 'evidencias', '', [
     'sub'   => 'extraer',
-    'ayuda' => 'Elige una fuente registrada y pega su texto. El modelo propone afirmaciones; nada se guarda como evidencia.',
+    'ayuda' => 'Elige una fuente registrada y pega su texto. El modelo propone afirmaciones y el verificador decide cuáles se guardan.',
 ]);
 ?>
 <?php if (isset($errores['_general'])): ?>
@@ -186,20 +205,79 @@ layout_inicio('Extraer afirmaciones', 'evidencias', '', [
 <?php endif; ?>
 
 <?php if ($resultado !== null):
-    $propuestas    = $resultado['datos']['afirmaciones'];
-    $instrucciones = $resultado['datos']['instrucciones_detectadas'];
+    $v             = $resultado['verificacion'];
+    $propuestas    = $resultado['datos']['afirmaciones'] ?? [];
+    $instrucciones = $resultado['datos']['instrucciones_detectadas'] ?? [];
 ?>
-    <section class="tarjeta" aria-labelledby="titulo-propuestas">
-        <h2 id="titulo-propuestas">Propuestas del modelo, sin verificar</h2>
+    <section class="tarjeta" aria-labelledby="titulo-verificacion">
+        <h2 id="titulo-verificacion">Resultado de la verificación</h2>
         <p class="nota">
             Fuente <?= e($resultado['fuente']['codigo']) ?> · prompt <?= e($resultado['version']) ?>
             · <?= e((string) $resultado['llamadas']) ?> <?= $resultado['llamadas'] === 1 ? 'llamada' : 'llamadas' ?>
             · lote <?= e($resultado['lote']) ?>
         </p>
-        <p><strong><?= e((string) count($propuestas)) ?></strong> <?= count($propuestas) === 1 ? 'propuesta' : 'propuestas' ?></p>
+        <p>
+            Altas: <strong><?= e((string) $v['altas']['afirmaciones']) ?></strong> afirmaciones,
+            <?= e((string) $v['altas']['personas']) ?> personas,
+            <?= e((string) $v['altas']['cargos']) ?> cargos y
+            <?= e((string) $v['altas']['vinculos']) ?> vínculos.
+            Descartes: <strong><?= e((string) count($v['descartadas'])) ?></strong>.
+        </p>
 
+        <h3>Aceptadas (<?= e((string) count($v['aceptadas'])) ?>)</h3>
+        <?php if ($v['aceptadas'] === []): ?>
+            <p class="nota">No se guardó ninguna afirmación nueva.</p>
+        <?php else: ?>
+            <table class="tabla-fichas">
+                <thead>
+                <tr><th>Entidad</th><th>Atributo</th><th>Valor</th><th>Cita literal</th><th>Estado</th></tr>
+                </thead>
+                <tbody>
+                <?php foreach ($v['aceptadas'] as $a): ?>
+                    <tr class="<?= e(clase_fila_afirmacion(['estado_evidencia' => $a['estado'], 'estado_vigencia' => $a['vigencia']])) ?>">
+                        <td data-label="Entidad"><?= e($a['entidad']) ?><?= etiqueta_simulado($a['simulado']) ?>
+                            <?php if ($a['nueva']): ?><br><small>Entidad nueva</small><?php endif; ?>
+                        </td>
+                        <td data-label="Atributo"><?= e($a['atributo']) ?></td>
+                        <td data-label="Valor"><?= e($a['valor']) ?></td>
+                        <td data-label="Cita literal"><?= e($a['cita']) ?></td>
+                        <td data-label="Estado"><?= etiqueta_estado_html('evidencia', $a['estado']) ?><br>
+                            <?= etiqueta_estado_html('vigencia', $a['vigencia']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+
+        <h3>Descartadas (<?= e((string) count($v['descartadas'])) ?>)</h3>
+        <?php if ($v['descartadas'] === []): ?>
+            <p class="nota">No se descartó ninguna propuesta.</p>
+        <?php else: ?>
+            <table class="tabla-fichas">
+                <thead>
+                <tr><th>Propuesta</th><th>Fragmento</th><th>Regla</th><th>Motivo</th></tr>
+                </thead>
+                <tbody>
+                <?php foreach ($v['descartadas'] as $d): ?>
+                    <tr>
+                        <td data-label="Propuesta"><?= e($d['propuesta']) ?></td>
+                        <td data-label="Fragmento"><?= $d['fragmento'] !== null ? e($d['fragmento']) : '<span class="vacio">Sin fragmento</span>' ?></td>
+                        <td data-label="Regla"><?= e($d['regla']) ?></td>
+                        <td data-label="Motivo"><?= e(etiqueta_enum($d['motivo'])) ?>
+                            <?php if ($d['ya_estaba']): ?><br><small>Ya estaba registrada</small><?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </section>
+
+    <?php if ($resultado['estado'] === 'ok'): ?>
+    <details class="tarjeta">
+        <summary>Propuestas del modelo, sin verificar (<?= e((string) count($propuestas)) ?>)</summary>
         <?php if ($propuestas === []): ?>
-            <div class="estado-vacio"><p>El modelo no propuso ninguna afirmación.</p></div>
+            <p class="nota">El modelo no propuso ninguna afirmación.</p>
         <?php else: ?>
             <table class="tabla-fichas">
                 <thead>
@@ -233,7 +311,8 @@ layout_inicio('Extraer afirmaciones', 'evidencias', '', [
             <?php endforeach; ?>
             </ul>
         <?php endif; ?>
-    </section>
+    </details>
+    <?php endif; ?>
 <?php endif; ?>
 <script src="assets/extraer.js" defer></script>
 <?php layout_fin(); ?>

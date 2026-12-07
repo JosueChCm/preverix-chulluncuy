@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "preverix": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.venv-p4/Scripts/python.exe",
+      "args": ["${workspaceFolder}/mcp/servidor.py"],
+      "envFile": "${workspaceFolder}/.env"
+    }
+  }
+}

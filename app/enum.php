@@ -21,15 +21,22 @@ function valores_enum(string $tabla, string $columna): array
  * Etiqueta legible de un valor ENUM. Solo cambia lo que se muestra;
  * el valor que se envía y se guarda sigue siendo el del ENUM.
  * Los valores sin etiqueta propia se muestran con guiones bajos como espacios.
+ * Un valor nulo (familia o nivel de un cargo sin clasificar, enmienda E8) se muestra como Sin clasificar.
  */
-function etiqueta_enum(string $valor): string
+function etiqueta_enum(?string $valor): string
 {
+    if ($valor === null) {
+        return 'Sin clasificar';
+    }
     static $etiquetas = [
         'estandar'                      => 'Estándar',
         'pagina_web_imprimible'         => 'Página web imprimible',
         'usuario_tecnico_mantenimiento' => 'Usuario técnico de mantenimiento',
         'sugerido_por_preverix'         => 'Sugerido por PREVERIX',
         'historico'                     => 'Histórico',
+        'esquema_invalido'              => 'Esquema inválido',
+        'estado_invalido'               => 'Estado inválido',
+        'instruccion_incrustada'        => 'Instrucción incrustada',
     ];
     if (isset($etiquetas[$valor])) {
         return $etiquetas[$valor];
