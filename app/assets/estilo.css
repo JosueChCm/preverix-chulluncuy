@@ -56,3 +56,20 @@ th { background: #f0f4f8; }
 
 /* Lo sugerido por PREVERIX se muestra distinto de un hecho (INV-5). */
 .sugerencia { border-left: 4px dashed #8e6ac8; background: #f6f2fc; }
+
+.cabecera a { color: inherit; text-decoration: none; }
+
+.formulario label { display: block; margin-top: 1rem; font-weight: 600; }
+.formulario input, .formulario select, .formulario textarea {
+    width: 100%; padding: .5rem; border: 1px solid #bcccdc; border-radius: 4px; font: inherit;
+}
+.formulario [aria-invalid="true"] { border-color: #c62828; }
+.obligatorio { color: #c62828; }
+.error { display: block; color: #c62828; font-size: .9rem; margin-top: .25rem; }
+.nota { color: #52606d; font-size: .9rem; }
+.acciones { margin-top: 1.5rem; display: flex; gap: 1rem; align-items: center; }
+button, .boton {
+    background: #1f3a5f; color: #fff; border: 0; border-radius: 4px;
+    padding: .6rem 1.2rem; font: inherit; cursor: pointer; text-decoration: none;
+}
+.exito { background: #e8f5e9; border-left: 4px solid #2e7d32; padding: .75rem 1rem; }
