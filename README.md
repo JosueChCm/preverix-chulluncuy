@@ -62,3 +62,16 @@ preverix-chulluncuy/
 ## Seguridad
 
 El repositorio no contiene claves de API. Las credenciales van en un archivo `.env`, excluido por `.gitignore`; el archivo `.env.example` lista los nombres de las variables sin valores.
+
+## Instalación
+
+Requisitos: XAMPP con Apache, PHP 8 y MySQL o MariaDB.
+
+1. Instalar XAMPP y encender Apache y MySQL.
+2. Clonar el repositorio dentro de C:\xampp\htdocs\.
+3. Abrir phpMyAdmin e importar database/schema.sql. El script crea la base preverix.
+4. Importar database/seed.sql.
+5. Copiar app/config.example.php como app/config.php y completar las credenciales de MySQL. En XAMPP suelen ser root y una contraseña vacía.
+6. Abrir http://localhost/preverix-chulluncuy/app/
+
+El archivo app/config.php no se sube al repositorio.
