@@ -86,16 +86,20 @@ function verificar_lote(PDO $pdo, int $fuente_id, string $texto, string $lote_id
         }
 
         $experiencias  = [];
+        $titulos_persona = [];
         foreach ($datos['afirmaciones'] as $p) {
             if ($p['atributo'] === 'experiencia') {
                 $experiencias[] = normalizar_comparable($p['texto_literal']);
+            }
+            if ($p['sujeto_tipo'] === 'persona' && $p['atributo'] === 'titulo') {
+                $titulos_persona[] = normalizar_comparable($p['texto_literal']);
             }
         }
 
         // Fase 1: reglas por propuesta. Las que pasan se agrupan por sujeto.
         $grupos = ['cargo' => [], 'persona' => [], 'organizacion' => [], 'area' => []];
         foreach ($datos['afirmaciones'] as $p) {
-            $c = evaluar_propuesta($ctx, $p, $instrucciones, $experiencias);
+            $c = evaluar_propuesta($ctx, $p, $instrucciones, $experiencias, $titulos_persona);
             if ($c !== null) {
                 $grupos[$c['destino']][normalizar_espacios($p['sujeto'])][] = $c;
             }
@@ -135,7 +139,8 @@ function verificar_lote(PDO $pdo, int $fuente_id, string $texto, string $lote_id
  *
  * @return array|null Candidata con destino, atributo, estado y vigencia; null si se descartó.
  */
-function evaluar_propuesta(array &$ctx, array $p, array $instrucciones, array $experiencias): ?array
+function evaluar_propuesta(array &$ctx, array $p, array $instrucciones, array $experiencias,
+                           array $titulos_persona = []): ?array
 {
     if (vr6_es_instruccion($p['texto_literal'], $instrucciones)) {
         return descartar($ctx, 'VR-6', 'instruccion_incrustada', $p);
@@ -145,6 +150,10 @@ function evaluar_propuesta(array &$ctx, array $p, array $instrucciones, array $e
     }
     if (vr5_rechaza($p, $experiencias)) {
         return descartar($ctx, 'VR-5', 'experiencia_o_vacante', $p);
+    }
+    // E14: el título declarado por el profesional no crea un cargo ni un vínculo.
+    if (!vr4_fuente_permite_cargo_o_vinculo($ctx['fuente'], $p, $titulos_persona)) {
+        return descartar($ctx, 'VR-4', 'estado_invalido', $p);
     }
 
     $destino = $p['sujeto_tipo'];

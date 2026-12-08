@@ -448,6 +448,8 @@ Proceso Python en `mcp/` con las herramientas `consultar_expediente`, `consultar
 - `buscar_cargos(texto, familia opcional)`: cargos cuyo título original o traducción contiene el texto, con familia y nivel o Sin clasificar, sede y el estado de evidencia vigente de su título.
 - `ver_afirmaciones(tipo_entidad, id_o_nombre)`: afirmaciones vigentes de una entidad con su fuente.
 
+**Enmienda E13. Afirmaciones de los vínculos de una persona.** Por E10, la relación persona-cargo se guarda como afirmación del vínculo y no de la persona. Por eso `ver_afirmaciones` con tipo `persona` trae también las afirmaciones vigentes de sus vínculos vigentes, cada una con `origen = "vinculo"`, `vinculo_id` y el código del cargo, nulo si el vínculo es con un área; las de la persona llevan `origen = "persona"`. El máximo de 50 filas cuenta ambas.
+
 Las herramientas restantes del catálogo, de `consultar_expediente` a `consultar_acciones`, quedan como diseño futuro. Las dos herramientas usan solo SELECT con parámetros, un máximo de 50 filas y una transacción de solo lectura, y ocultan correos y números de 7 dígitos o más en los textos que vienen de las fuentes (INV-8).
 
 ### 4.5 Verificador
@@ -480,7 +482,7 @@ Para VR-8, cada descarte guarda `regla`, `fuente_id`, `fragmento` y `lote_id`, a
 | VR-1 | `esquema_invalido` |
 | VR-2 | `sin_respaldo_en_el_texto` |
 | VR-3 | No se descarta: la afirmación se guarda como `sugerido_por_preverix` |
-| VR-4 | `estado_invalido`, solo si el tipo de fuente no permite asignar estado |
+| VR-4 | `estado_invalido`, solo si el tipo de fuente no permite asignar estado o registrar la entidad (E9, E14) |
 | VR-5 | `experiencia_o_vacante` |
 | VR-6 | `instruccion_incrustada` |
 | VR-7 | `duplicada` |
@@ -496,7 +498,7 @@ El verificador está en `app/verificador/` y lo llama `app/extraer.php` justo de
 | VR-1 | `app/verificador/vr1_esquema.php` | `vr1_validar_esquema()`; el cliente `app/ia/extractor.php` la usa para su único reintento |
 | VR-2 | `app/verificador/vr2_literalidad.php` | `vr2_literal_en_fuente()` |
 | VR-3 | `app/verificador/vr3_inferencia.php` | `vr3_es_sugerencia()` |
-| VR-4 | `app/verificador/vr4_estado_vigencia.php` | `vr4_estado_evidencia()`, `vr4_vigencia()`, `vr4_fuente_permite_crear()` y `vr4_fuente_permite_entidad()` |
+| VR-4 | `app/verificador/vr4_estado_vigencia.php` | `vr4_estado_evidencia()`, `vr4_vigencia()`, `vr4_fuente_permite_crear()`, `vr4_fuente_permite_entidad()` y `vr4_fuente_permite_cargo_o_vinculo()` |
 | VR-5 | `app/verificador/vr5_experiencia_vacante.php` | `vr5_rechaza()` |
 | VR-6 | `app/verificador/vr6_instruccion.php` | `vr6_es_instruccion()` |
 | VR-7 | `app/verificador/vr7_idempotencia.php` | `vr7_ya_existe()` |
@@ -534,12 +536,14 @@ Una combinación fuera del mapa, o un vínculo cuyo valor es la propia organizac
 - Vínculo con un cargo: fila en `vinculos` con `cargo_id`, respaldada por la afirmación `ocupa_cargo` sobre el vínculo, con el valor `Nombre ocupa DEMO-Cnn`.
 - Vínculo con un área: fila en `vinculos` sin cargo y afirmación `responsable_de_area` con el nombre del área tal como figura; no se crea ningún cargo.
 - Un vínculo marcado como inferencia no crea fila: queda como `vinculo_sugerido` sobre la persona.
-- Título declarado por el profesional: tres afirmaciones sobre la persona con la misma cita: el original, el idioma y la traducción. La traducción la escribe el modelo, así que recibe `sugerido_por_preverix`. No se crea ningún cargo.
+- Título declarado por el profesional: tres afirmaciones sobre la persona con la misma cita: el original, el idioma y la traducción. La traducción la escribe el modelo, así que recibe `sugerido_por_preverix`. No se crea ningún cargo ni vínculo; ver E14.
 - Un título de cargo que no aparece literal no crea un cargo (INV-2): queda como `cargo_sugerido` sobre la organización.
 - Sedes: la constante `MAPA_SEDES` asigna `mina` a `operaciones` y `lima` a `corporativo`. Se usa para la sede de un área y para `cargos.sede_id`.
 - VR-6 descarta también la propuesta cuyo literal contiene una instrucción detectada completa, no solo la que está dentro de ella.
 - VR-7 compara contra todas las versiones, también las históricas, para que un valor ya corregido no vuelva a entrar.
 - VR-8 no repite un descarte con el mismo lote, regla, fuente, propuesta y fragmento. Procesar otra vez el mismo texto da cero altas en personas, cargos, vínculos y afirmaciones; la segunda vez registra los descartes `duplicada` y desde la tercera no agrega nada.
+
+**Enmienda E14. El título declarado no crea cargo ni vínculo.** E10 decía que un título declarado por el profesional no crea un cargo, pero el código no lo impedía: si el modelo proponía además el cargo con `titulo` o un `vinculo` de la persona, citando el mismo fragmento, se creaban el cargo y el vínculo. Ahora, cuando la fuente es `declaracion_profesional`, toda propuesta con sujeto cargo o atributo `vinculo` cuyo `texto_literal` coincide con el de una propuesta de persona con atributo `titulo`, o uno contiene al otro tras normalizar espacios y mayúsculas, se descarta con regla `VR-4` y motivo `estado_invalido`: el tipo de fuente no permite registrar esa entidad. Queda en `registro_descartes` y en Descartadas. El título declarado genera solo sus tres afirmaciones sobre la persona, y la experiencia se sigue aceptando. El prompt del extractor no cambia: el modelo puede seguir proponiéndolo y el código decide. La función es `vr4_fuente_permite_cargo_o_vinculo()` en `app/verificador/vr4_estado_vigencia.php`, llamada desde `evaluar_propuesta()` después de VR-5.
 
 **Enmienda E11. Instrucciones detectadas en el registro de descartes.** Antes, una instrucción detectada solo servía para descartar las propuestas que la citaban. Ahora, además, cada elemento de `instrucciones_detectadas` se guarda en `registro_descartes` con regla `VR-6`, motivo `instruccion_incrustada`, la fuente analizada, el lote y `fragmento` igual al texto de la instrucción; `texto_afirmacion` es `Instrucción incrustada detectada por el extractor`. Nunca se crea una afirmación a partir de ella. Si la misma instrucción, comparada tras normalizar espacios, ya está registrada para esa fuente en cualquier lote, no se inserta otra vez. La pantalla la muestra en Descartadas, la cuenta en Descartes y marca con Ya estaba registrada la que no se insertó. La función es `vr6_registrar_instruccion()` en `app/verificador/vr6_instruccion.php`.
 

@@ -249,6 +249,11 @@ def ver_afirmaciones(tipo_entidad: str, id_o_nombre: str) -> dict:
     literal y su fuente: código, tipo, dominio o URL, fecha del dato y consultado_en.
     Si el nombre coincide con varias entidades, devuelve la lista para elegir un id.
 
+    Para una persona incluye también las afirmaciones vigentes de sus vínculos
+    vigentes, porque la relación persona-cargo se guarda sobre el vínculo. Cada
+    afirmación lleva origen "persona" o "vinculo"; las del vínculo traen además
+    vinculo_id y cargo_codigo (nulo si el vínculo es con un área).
+
     Args:
         tipo_entidad: organizacion, sede, cargo, persona o vinculo.
         id_o_nombre: Id numérico, o parte del nombre: título o código del cargo,
@@ -279,24 +284,53 @@ def ver_afirmaciones(tipo_entidad: str, id_o_nombre: str) -> dict:
                                   aviso="Varias entidades coinciden; vuelve a consultar con su id.")
 
             entidad = entidades[0]
-            cur.execute(
-                "SELECT a.id, a.atributo, a.valor, a.estado_evidencia, a.estado_vigencia, a.cita_literal,"
-                "       a.version, a.creado_en,"
+            columnas = (
+                "SELECT a.id, a.entidad_tipo, a.entidad_id, a.atributo, a.valor, a.estado_evidencia,"
+                "       a.estado_vigencia, a.cita_literal, a.version, a.creado_en,"
                 "       f.codigo AS fuente_codigo, f.tipo AS fuente_tipo, f.dominio AS fuente_dominio,"
                 "       f.url AS fuente_url, f.fecha_dato AS fuente_fecha_dato,"
                 "       f.consultado_en AS fuente_consultado_en, f.es_simulado AS fuente_simulada"
-                "  FROM afirmaciones a JOIN fuentes f ON f.id = a.fuente_id"
-                " WHERE a.entidad_tipo = %s AND a.entidad_id = %s AND a.es_historico = 0"
-                " ORDER BY a.atributo, a.id LIMIT %s",
-                (tipo_entidad, entidad["id"], MAX_FILAS + 1),
             )
+            if tipo_entidad == "persona":
+                # Enmienda E13: la relación persona-cargo es una afirmación del vínculo
+                # (E10), así que se trae junto con las de la persona. Solo vínculos y
+                # afirmaciones vigentes; el límite de 50 filas cuenta ambas.
+                cur.execute(
+                    columnas + ", c.codigo AS cargo_codigo"
+                    "  FROM afirmaciones a"
+                    "  JOIN fuentes f ON f.id = a.fuente_id"
+                    "  LEFT JOIN vinculos v ON a.entidad_tipo = 'vinculo' AND v.id = a.entidad_id"
+                    "  LEFT JOIN cargos c ON c.id = v.cargo_id"
+                    " WHERE a.es_historico = 0"
+                    "   AND ((a.entidad_tipo = 'persona' AND a.entidad_id = %s)"
+                    "     OR (a.entidad_tipo = 'vinculo' AND v.persona_id = %s AND v.es_historico = 0))"
+                    " ORDER BY a.entidad_tipo = 'vinculo', a.entidad_id, a.atributo, a.id LIMIT %s",
+                    (entidad["id"], entidad["id"], MAX_FILAS + 1),
+                )
+            else:
+                cur.execute(
+                    columnas +
+                    "  FROM afirmaciones a JOIN fuentes f ON f.id = a.fuente_id"
+                    " WHERE a.entidad_tipo = %s AND a.entidad_id = %s AND a.es_historico = 0"
+                    " ORDER BY a.atributo, a.id LIMIT %s",
+                    (tipo_entidad, entidad["id"], MAX_FILAS + 1),
+                )
             filas = cur.fetchall()
     except ErrorConsulta as e:
         return {"error": str(e)}
 
+    def origen(f: dict) -> dict:
+        if tipo_entidad != "persona":
+            return {}
+        if f["entidad_tipo"] == "vinculo":
+            # cargo_codigo es nulo en un vínculo con un área (E10).
+            return {"origen": "vinculo", "vinculo_id": f["entidad_id"], "cargo_codigo": f["cargo_codigo"]}
+        return {"origen": "persona"}
+
     afirmaciones = [
         {
             "id": f["id"],
+            **origen(f),
             "atributo": f["atributo"],
             "valor": _sin_contacto(f["valor"]),
             "estado_evidencia": f["estado_evidencia"],

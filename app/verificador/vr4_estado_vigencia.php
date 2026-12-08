@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/normalizar.php';
 
 /*
  * VR-4 Estado y vigencia (design.md §4.5). El estado de evidencia sale del
@@ -37,6 +38,30 @@ function vr4_fuente_permite_crear(array $fuente, string $tipo_entidad, string $n
         return false;
     }
     return $tipo_entidad !== 'persona' || str_starts_with($nombre, 'DEMO ');
+}
+
+/**
+ * Enmienda E14, complemento de E9 y E10: en una declaración del profesional,
+ * el título que declara la persona solo genera sus tres afirmaciones de título
+ * declarado. Una propuesta de cargo, o un vínculo, respaldada por el mismo
+ * fragmento que ese título no puede crear un cargo ni un vínculo.
+ *
+ * @param string[] $literales_titulo  Literales normalizados de las propuestas de
+ *                                    persona con atributo titulo del lote.
+ */
+function vr4_fuente_permite_cargo_o_vinculo(array $fuente, array $propuesta, array $literales_titulo): bool
+{
+    if ($fuente['tipo'] !== 'declaracion_profesional'
+        || ($propuesta['sujeto_tipo'] !== 'cargo' && $propuesta['atributo'] !== 'vinculo')) {
+        return true;
+    }
+    $literal = normalizar_comparable($propuesta['texto_literal']);
+    foreach ($literales_titulo as $titulo) {
+        if ($literal !== '' && (str_contains($titulo, $literal) || str_contains($literal, $titulo))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /** INV-8: una entidad simulada no puede respaldarse con una fuente real. */

@@ -78,6 +78,13 @@ Devuelve por cargo: `id`, `codigo`, `titulo_original`, `idioma`, `titulo_traduci
 
 Si el nombre coincide con varias entidades, devuelve la lista de coincidencias para volver a consultar con el id. Si coincide con una, devuelve sus afirmaciones con `es_historico = 0`: `atributo`, `valor`, `estado_evidencia`, `estado_vigencia`, `cita_literal`, `version` y la fuente con `codigo`, `tipo`, `dominio_o_url`, `fecha_dato` y `consultado_en`.
 
+Con `tipo_entidad = "persona"` trae además las afirmaciones de los vínculos de esa persona, enmienda E13. La relación persona-cargo se guarda como afirmación del vínculo (`ocupa_cargo` o `responsable_de_area`, enmienda E10), no de la persona, así que sin esto una persona con cargo aparecería sin afirmaciones. Solo entran los vínculos con `es_historico = 0` y sus afirmaciones con `es_historico = 0`, y el máximo de 50 filas cuenta las de la persona y las de sus vínculos juntas. Cada afirmación lleva `origen`:
+
+- `"persona"`: afirmación sobre la propia persona.
+- `"vinculo"`: afirmación sobre uno de sus vínculos, con `vinculo_id` y `cargo_codigo`, que es nulo si el vínculo es con un área.
+
+Con los demás tipos de entidad la respuesta no cambia y no lleva `origen`.
+
 ## Diferencia con el documento: la familia contratos
 
 El documento de la tarea menciona una familia de cargos llamada contratos. La base no la tiene: el ENUM `cargos.familia` solo admite `compras_de_bienes`, `materiales_y_almacenes` y `usuario_tecnico_mantenimiento`, y las nueve celdas de la matriz usan esas tres. El servidor no la inventa: `buscar_cargos` con `familia = "contratos"` responde con un error y la lista de familias válidas. Un cargo de contratos, como el de la Superintendencia de Contratos, se encuentra buscando el texto, por ejemplo `buscar_cargos(texto="Contratos")`. Agregar la familia sería una enmienda al esquema y a la matriz, no un cambio del servidor.
