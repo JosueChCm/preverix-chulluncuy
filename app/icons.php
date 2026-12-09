@@ -46,6 +46,13 @@ function icono(string $nombre, string $clase = 'icono'): string
         // Triángulo con signo de exclamación
         'advertencia' => '<path d="M10.3 4.2L2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/>'
                        . '<path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+        // Matriz de tres por tres con una celda marcada, para el mapa y la auditoría
+        'mapa' => '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
+        // Lupa, para la auditoría de vacíos
+        'auditoria' => '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>',
+        // Bandera, para el plan R01
+        'plan' => '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+        'reporte' => '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M10 12h5M10 15.5h5"/>',
         // Cerrar (para el panel móvil)
         'cerrar' => '<path d="M6 6l12 12M18 6L6 18"/>',
     ];

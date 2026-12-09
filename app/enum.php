@@ -37,6 +37,16 @@ function etiqueta_enum(?string $valor): string
         'esquema_invalido'              => 'Esquema inválido',
         'estado_invalido'               => 'Estado inválido',
         'instruccion_incrustada'        => 'Instrucción incrustada',
+        // Rótulos del reporte R01: entidades, atributos y tipos de fuente.
+        'organizacion'                       => 'Organización',
+        'vinculo'                            => 'Vínculo',
+        'titulo_original'                    => 'Título original',
+        'area'                               => 'Área',
+        'razon_social_y_nombre_comercial'    => 'Razón social y nombre comercial',
+        'dominio_oficial_y_nombre_en_ingles' => 'Dominio oficial y nombre en inglés',
+        'pertenece_a_organizacion'           => 'Pertenece a la organización',
+        'oficial_cliente'                    => 'Oficial del cliente',
+        'declaracion_profesional'            => 'Declaración del profesional',
     ];
     if (isset($etiquetas[$valor])) {
         return $etiquetas[$valor];

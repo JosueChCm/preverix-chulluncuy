@@ -566,6 +566,43 @@ button:disabled { opacity: .6; cursor: wait; transform: none; box-shadow: none; 
 /* ---------------------------------------------------------------------
    Impresión: sin menú ni botones, con el logo a color en el encabezado
    --------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------
+   Mapa familia por nivel y auditoría (app/mapa.php, enmienda E16).
+   El color acompaña siempre al texto del estado.
+   --------------------------------------------------------------------- */
+.matriz-contenedor { overflow-x: auto; }
+.matriz { width: 100%; border-collapse: separate; border-spacing: 8px; table-layout: fixed; }
+.matriz caption { caption-side: bottom; text-align: left; padding-top: 4px; }
+.matriz th { text-align: left; font-size: 14px; color: var(--texto-suave); padding: 4px 8px; }
+.matriz th[scope="row"] { width: 22%; color: var(--texto); }
+.celda-matriz { padding: 0; vertical-align: top; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--superficie); }
+.celda-contenido { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; min-height: 110px; color: inherit; text-decoration: none; border-radius: var(--radio); }
+a.celda-contenido:hover, a.celda-contenido:focus-visible { box-shadow: inset 0 0 0 2px var(--rojo); }
+.celda-con_evidencia_del_cliente { background: var(--verde-fondo); border-color: var(--verde-texto); }
+.celda-evidencia_parcial         { background: var(--azul-fondo);  border-color: var(--azul-texto); }
+.celda-solo_sugerida             { background: var(--violeta-fondo); border-color: var(--violeta-texto); border-style: dashed; }
+.celda-sin_evidencia             { background: var(--ambar-fondo); border-color: #C98A12; }
+.celda-no_aplica                 { background: var(--gris-fondo);  border-color: #8A97A5; }
+.celda-cifras { font-size: 14px; }
+.celda-prioridad { font-size: 13px; color: var(--texto-suave); }
+.critica { color: var(--rojo); font-weight: 700; }
+.leyenda-matriz { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; }
+.resumen-auditoria { font-weight: 600; }
+.rotulo-simulacion {
+    padding: 12px 16px; margin: 0 0 var(--margen);
+    border-radius: var(--radio);
+    background: var(--violeta-fondo); color: var(--violeta-texto);
+    border: 2px dashed var(--violeta-texto);
+}
+
+/* ---------------------------------------------------------------------
+   Importar plan R01 (app/plan.php, enmienda E19)
+   --------------------------------------------------------------------- */
+.texto-codigo { font-family: Consolas, "Courier New", monospace; font-size: 14px; }
+.lista-errores { padding-left: 20px; }
+.lista-errores > li { margin-bottom: 12px; color: var(--error-texto); }
+.lista-errores ul { color: var(--texto); margin-top: 4px; }
+
 @media print {
     .lateral, .capa, .barra-superior, .saltar, .encabezado-accion, .acciones,
     .boton, .boton-secundario, button, .filtros, .no-imprimir { display: none !important; }
@@ -583,4 +620,59 @@ button:disabled { opacity: .6; cursor: wait; transform: none; box-shadow: none; 
     .tarjeta, .version { break-inside: avoid; box-shadow: none; border-color: #999999; transform: none; }
     a { color: inherit; background: none !important; }
     .estado, .etiqueta { border: 1px solid #999999; }
+}
+
+/* ---------------------------------------------------------------------
+   Reporte R01, enmienda E21: pantalla e impresión en A4
+   --------------------------------------------------------------------- */
+.reporte-ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; margin: 0; }
+.reporte-ficha dt { font-size: 13px; color: var(--texto-suave, #555555); }
+.reporte-ficha dd { margin: 2px 0 0; font-weight: 600; }
+.tabla-reporte td { vertical-align: top; }
+.tabla-plan { width: 100%; }
+.tabla-plan .col-paso   { width: 6%; }
+.tabla-plan .col-accion { width: 32%; }
+.tabla-plan .col-cargo  { width: 14%; }
+.tabla-plan .col-nivel  { width: 11%; }
+.tabla-plan .col-citas  { width: 12%; }
+.tabla-plan .col-rotulo { width: 14%; }
+.tabla-plan .celda-cargo  { min-width: 7.5em; overflow-wrap: normal; }
+.tabla-plan .celda-rotulo { min-width: 7.5em; }
+.tabla-plan .rotulos { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.tabla-plan .rotulos .etiqueta { white-space: nowrap; }
+.reporte-cierre p { margin: 8px 0; }
+
+@media print {
+    @page { size: A4; margin: 14mm 12mm; }
+    html, body { font-size: 10.5pt; }
+    /* La regla general de impresión evita cortar tarjetas; en el reporte eso
+       pasaba la tarjeta del plan entera a la segunda hoja. Aquí las tarjetas
+       pueden partirse y lo que no se corta son las filas. */
+    .reporte .tarjeta { padding: 0 0 10px; margin: 0 0 12px; border: none; break-inside: auto; page-break-inside: auto; }
+    .reporte .reporte-datos { break-after: avoid; }
+    .reporte h2, .reporte h3 { break-after: avoid; page-break-after: avoid; }
+    .reporte h2 { font-size: 13pt; margin: 6px 0; }
+    .reporte h3 { font-size: 11pt; margin: 8px 0 4px; }
+    .tabla-reporte { width: 100%; border-collapse: collapse; font-size: 9pt; }
+    .tabla-reporte { display: table !important; }
+    .tabla-reporte thead { display: table-header-group !important; }
+    .tabla-reporte tbody { display: table-row-group !important; }
+    .tabla-reporte tr { display: table-row !important; border: none; margin: 0; padding: 0; }
+    .tabla-reporte td, .tabla-reporte th { display: table-cell !important; width: auto !important; }
+    .tabla-reporte th, .tabla-reporte td { border: 1px solid #999999; padding: 3px 5px; }
+    .tabla-reporte tr { break-inside: avoid; page-break-inside: avoid; }
+    .tabla-plan { table-layout: fixed; width: 100% !important; }
+    .tabla-plan .rotulos { display: flex !important; }
+    .tabla-plan .rotulos .etiqueta, .tabla-plan .rotulos .etiqueta-simulado {
+        white-space: nowrap !important; font-size: 8pt; padding: 1px 6px;
+    }
+    /* La regla móvil de menos de 767 px también aplica al imprimir: sin cortes a mitad de código. */
+    .tabla-plan .celda-cargo, .tabla-plan .celda-rotulo { overflow-wrap: normal !important; word-break: normal; }
+    .tabla-plan th { font-size: 8pt; overflow-wrap: normal; }
+    /* Todas las tablas del reporte: palabras enteras y estados compactos. */
+    .tabla-reporte td, .tabla-reporte th { overflow-wrap: normal !important; word-break: normal !important; hyphens: manual; }
+    .tabla-reporte .estado, .tabla-reporte .etiqueta { font-size: 8pt; padding: 1px 6px; border-radius: 6px; }
+    .tabla-reporte td::before { content: none !important; }
+    .reporte-cierre { break-inside: avoid; border-radius: 0 !important; border-top: 2px solid #333333 !important; padding-top: 8px; }
+    .encabezado .ayuda { display: none; }
 }

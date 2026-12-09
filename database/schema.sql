@@ -76,6 +76,9 @@ CREATE TABLE celdas_matriz (
   prioridad            ENUM('alta','media','baja') NOT NULL,
   es_critica           TINYINT(1) NOT NULL DEFAULT 0,
   estado_investigacion ENUM('sin_iniciar','en_curso','cubierta','con_vacios') NOT NULL DEFAULT 'sin_iniciar',
+  -- E15: consultas planificadas en la sección F del D0; nulas en las celdas que no tienen
+  consulta_es          TEXT NULL,
+  consulta_en          TEXT NULL,
   PRIMARY KEY (id),
   CONSTRAINT fk_celdas_expediente FOREIGN KEY (expediente_id)
     REFERENCES expedientes (id) ON DELETE RESTRICT,
@@ -237,7 +240,27 @@ CREATE TABLE afirmaciones (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- acciones (versionada INV-6)
+-- planes_r01 (E19): plan del agente estratega aceptado por la persona.
+-- Guarda el JSON tal como se validó; la huella evita aceptar dos veces el mismo plan.
+-- ---------------------------------------------------------------------
+CREATE TABLE planes_r01 (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  expediente_id  INT UNSIGNED NOT NULL,
+  prompt_version VARCHAR(50) NOT NULL,
+  huella         CHAR(64) NOT NULL,
+  json_plan      LONGTEXT NOT NULL,
+  creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_planes_huella (huella),
+  CONSTRAINT fk_planes_expediente FOREIGN KEY (expediente_id)
+    REFERENCES expedientes (id) ON DELETE RESTRICT,
+  CONSTRAINT chk_planes_version CHECK (prompt_version <> ''),
+  CONSTRAINT chk_planes_huella CHECK (CHAR_LENGTH(huella) = 64)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- acciones (versionada INV-6). E19: un paso de plan aceptado es una acción
+-- con plan_id, paso, descripción, pertinencia y confianza separadas.
 -- ---------------------------------------------------------------------
 CREATE TABLE acciones (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -252,7 +275,29 @@ CREATE TABLE acciones (
   version       INT UNSIGNED NOT NULL DEFAULT 1,
   anterior_id   INT UNSIGNED NULL,
   es_historico  TINYINT(1) NOT NULL DEFAULT 0,
+  -- E19: columnas de los pasos del plan R01; nulas en las acciones que no vienen de un plan
+  plan_id              INT UNSIGNED NULL,
+  paso                 TINYINT UNSIGNED NULL,
+  descripcion          TEXT NULL,
+  cargo_id             INT UNSIGNED NULL,
+  pertinencia          ENUM('alta','media','baja') NULL,
+  confianza            ENUM('alta','media','baja') NULL,
+  es_verificacion      TINYINT(1) NULL,
+  afirmaciones_citadas TEXT NULL,
+  es_simulado          TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
+  KEY idx_acciones_plan (plan_id),
+  CONSTRAINT fk_acciones_plan FOREIGN KEY (plan_id)
+    REFERENCES planes_r01 (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_acciones_cargo FOREIGN KEY (cargo_id)
+    REFERENCES cargos (id) ON DELETE RESTRICT,
+  CONSTRAINT chk_acciones_pertinencia CHECK (pertinencia IS NULL OR pertinencia <> ''),
+  CONSTRAINT chk_acciones_confianza CHECK (confianza IS NULL OR confianza <> ''),
+  CONSTRAINT chk_acciones_verificacion CHECK (es_verificacion IS NULL OR es_verificacion IN (0,1)),
+  CONSTRAINT chk_acciones_simulado CHECK (es_simulado IN (0,1)),
+  -- Un paso de plan trae siempre su número, su texto, pertinencia, confianza y si es verificación
+  CONSTRAINT chk_acciones_paso_plan CHECK (plan_id IS NULL OR (paso IS NOT NULL AND descripcion IS NOT NULL
+    AND pertinencia IS NOT NULL AND confianza IS NOT NULL AND es_verificacion IS NOT NULL)),
   CONSTRAINT fk_acciones_expediente FOREIGN KEY (expediente_id)
     REFERENCES expedientes (id) ON DELETE RESTRICT,
   CONSTRAINT fk_acciones_fuente FOREIGN KEY (fuente_id)
@@ -331,12 +376,22 @@ CREATE TABLE llamadas_ia (
   CONSTRAINT chk_llamadas_componente CHECK (componente <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- E22: origen distingue el informe completo que guarda la pantalla del mapa
+-- del resumen que manda n8n por app/api/informe.php. El resumen es solo un dato.
 CREATE TABLE informes_auditoria (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  resultado   ENUM('completo','parcial') NOT NULL,
-  json_salida LONGTEXT NOT NULL,
+  origen      ENUM('pantalla','n8n') NOT NULL DEFAULT 'pantalla',
+  resultado   ENUM('completo','parcial') NULL,
+  json_salida LONGTEXT NULL,
+  resumen     TEXT NULL,
   creado_en   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
+  PRIMARY KEY (id),
+  KEY idx_informes_origen (origen, creado_en),
+  CONSTRAINT chk_informes_origen CHECK (
+    (origen = 'pantalla' AND resultado IS NOT NULL AND json_salida IS NOT NULL AND resumen IS NULL)
+    OR (origen = 'n8n' AND resultado IS NULL AND json_salida IS NULL
+        AND CHAR_LENGTH(resumen) BETWEEN 20 AND 1000)
+  )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE prompts_usados (
@@ -441,6 +496,10 @@ BEGIN
           AND NEW.fecha <=> OLD.fecha AND NEW.canal <=> OLD.canal AND NEW.estado <=> OLD.estado
           AND NEW.fuente_id <=> OLD.fuente_id AND NEW.resultado <=> OLD.resultado
           AND NEW.version <=> OLD.version AND NEW.anterior_id <=> OLD.anterior_id
+          AND NEW.plan_id <=> OLD.plan_id AND NEW.paso <=> OLD.paso AND NEW.descripcion <=> OLD.descripcion
+          AND NEW.cargo_id <=> OLD.cargo_id AND NEW.pertinencia <=> OLD.pertinencia
+          AND NEW.confianza <=> OLD.confianza AND NEW.es_verificacion <=> OLD.es_verificacion
+          AND NEW.afirmaciones_citadas <=> OLD.afirmaciones_citadas AND NEW.es_simulado <=> OLD.es_simulado
           AND NEW.es_historico IN (0, 1)) THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'INV-6: una accion vigente solo admite marcarse historica; corrige con una version nueva';
@@ -488,12 +547,17 @@ BEGIN
     SET MESSAGE_TEXT = 'INV-6: no se borran vinculos; una correccion crea una version nueva';
 END$$
 
+-- E23: única excepción, la de database/reiniciar_demo.sql. Solo con la variable
+-- de sesión @preverix_reiniciar_demo = 1 y solo acciones que vienen de un plan R01.
+-- Las acciones del seed y las registradas a mano, con plan_id NULL, nunca se borran.
 CREATE TRIGGER trg_acciones_no_borrar
 BEFORE DELETE ON acciones
 FOR EACH ROW
 BEGIN
-  SIGNAL SQLSTATE '45000'
-    SET MESSAGE_TEXT = 'INV-6: no se borran acciones; una correccion crea una version nueva';
+  IF NOT (@preverix_reiniciar_demo <=> 1 AND OLD.plan_id IS NOT NULL) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: no se borran acciones; una correccion crea una version nueva';
+  END IF;
 END$$
 
 CREATE TRIGGER trg_validaciones_no_borrar

@@ -19,6 +19,8 @@ GRANT SELECT ON preverix.* TO 'preverix_ro'@'127.0.0.1';
 
 FLUSH PRIVILEGES;
 
--- Comprobación: debe mostrar únicamente USAGE y SELECT ON `preverix`.*
-SHOW GRANTS FOR 'preverix_ro'@'localhost';
-SHOW GRANTS FOR 'preverix_ro'@'127.0.0.1';
+-- Comprobación: quita el guion doble de las dos líneas siguientes y
+-- ejecútalas. Cada una debe mostrar únicamente GRANT USAGE y
+-- GRANT SELECT ON `preverix`.*, sin INSERT, UPDATE, DELETE ni ALL.
+-- SHOW GRANTS FOR 'preverix_ro'@'localhost';
+-- SHOW GRANTS FOR 'preverix_ro'@'127.0.0.1';

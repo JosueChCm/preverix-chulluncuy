@@ -1,0 +1,93 @@
+{
+  "plan_r01": [
+    {
+      "paso": 1,
+      "accion": "Registro en el canal: completar el registro como proveedor en el canal oficial de proveedores con los requisitos de empresa publicados: razón social, RUC y correo genérico de la empresa proveedora",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "media",
+      "afirmaciones_citadas": ["AF-3"],
+      "es_verificacion": false,
+      "simulado": false
+    },
+    {
+      "paso": 2,
+      "accion": "Categoría: verificar en el canal oficial de proveedores qué categoría corresponde a productos FRP, porque ninguna fuente registrada la indica",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "baja",
+      "afirmaciones_citadas": [],
+      "es_verificacion": true,
+      "simulado": false
+    },
+    {
+      "paso": 3,
+      "accion": "Interlocutor: tomar como interlocutor principal al cargo DEMO-C02, Superintendente de Compras del Área de Abastecimiento, dato simulado, y dirigirle la comunicación solo por el canal oficial de proveedores",
+      "cargo_o_canal": "DEMO-C02",
+      "pertinencia": "alta",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-5", "AF-25"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 4,
+      "accion": "Interlocutor: tener en cuenta al cargo DEMO-C01, Gerente de Compras, dato simulado, como nivel de aprobación dentro de compras de bienes, sin contacto fuera del canal oficial de proveedores",
+      "cargo_o_canal": "DEMO-C01",
+      "pertinencia": "media",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-4"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 5,
+      "accion": "Presentación: enviar por el canal oficial de proveedores la presentación técnica de productos FRP dirigida al Área de Abastecimiento del cargo DEMO-C02, dato simulado; el canal tiene vigencia pendiente",
+      "cargo_o_canal": "DEMO-C02",
+      "pertinencia": "alta",
+      "confianza": "media",
+      "afirmaciones_citadas": ["AF-3", "AF-5", "AF-25"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 6,
+      "accion": "Evaluación: preparar las fichas técnicas de productos FRP para la evaluación del cargo DEMO-C03, Senior Buyer, dato simulado, que pertenece a compras de bienes",
+      "cargo_o_canal": "DEMO-C03",
+      "pertinencia": "media",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-6"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 7,
+      "accion": "Evaluación: verificar con una fuente oficial del cliente si existe el cargo DEMO-C09, Ingeniero de Confiabilidad, dato simulado y solo sugerido, antes de considerarlo usuario técnico de productos FRP",
+      "cargo_o_canal": "DEMO-C09",
+      "pertinencia": "media",
+      "confianza": "baja",
+      "afirmaciones_citadas": ["AF-11"],
+      "es_verificacion": true,
+      "simulado": true
+    },
+    {
+      "paso": 8,
+      "accion": "Solicitud de cotización: hacer seguimiento del registro en el canal oficial de proveedores y registrar en PREVERIX una solicitud de cotización solo cuando llegue por ese canal, con su fuente; hoy no hay ninguna registrada",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "media",
+      "afirmaciones_citadas": ["AF-3"],
+      "es_verificacion": false,
+      "simulado": false
+    }
+  ],
+  "vacios_que_limitan_el_plan": [
+    "No hay una fuente oficial que indique la categoría de productos FRP en el canal oficial de proveedores",
+    "La afirmación AF-3 sobre el canal oficial de proveedores no tiene fecha del dato: vigencia pendiente",
+    "Los cargos de compras de bienes con evidencia del cliente, DEMO-C01, DEMO-C02 y DEMO-C03, son simulados y su fuente es DEMO-F01",
+    "Materiales y almacenes no tiene confirmación del cliente en gerencia ni en jefatura, y en el nivel profesional solo tiene evidencia sugerida",
+    "Usuario técnico de mantenimiento tiene vigencia pendiente en jefatura y solo evidencia sugerida en el nivel profesional",
+    "No hay registrada ninguna solicitud de cotización, licitación ni convocatoria"
+  ],
+  "advertencia": "El plan no garantiza una solicitud de cotización."
+}

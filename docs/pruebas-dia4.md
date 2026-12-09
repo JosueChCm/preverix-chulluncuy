@@ -78,7 +78,7 @@ Cada prueba separa tres cosas: lo que propuso el modelo, lo que aceptó el verif
 
 **Fuente y tipo:** DEMO-F-A, oficial_cliente, fecha del dato 2026-08-12, con el mismo texto de E1.
 
-**Esperado:** 0 altas y 5 descartes VR-7 con motivo duplicada. La pantalla muestra la nota Ya estaba registrada.
+**Esperado:** 0 altas y 5 descartes VR-7 con motivo duplicada. La pantalla los muestra en Descartadas con el motivo Duplicada, sin nota; la nota Ya estaba registrada solo aparece en las instrucciones VR-6 ya registradas.
 
 **Observado:**
 

@@ -1,0 +1,183 @@
+{
+  "name": "PREVERIX auditoria de vacios",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "5b0e7a52-1c1e-4a39-9f0b-0d1a8f6c2a01",
+      "name": "Disparador manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.PREVERIX_BASE_URL }}/Preverix/app/api/auditoria.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Preverix-Token",
+              "value": "={{ $env.PREVERIX_N8N_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b0e7a52-1c1e-4a39-9f0b-0d1a8f6c2a02",
+      "name": "Leer auditoria",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "5b0e7a52-1c1e-4a39-9f0b-0d1a8f6c2a10",
+              "leftValue": "={{ $json.celdas_con_vacios }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5b0e7a52-1c1e-4a39-9f0b-0d1a8f6c2a03",
+      "name": "Hay vacios",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.PREVERIX_GEMINI_MODEL }}"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Resume en cinco líneas, en español, el informe del auditor de PREVERIX que va al final.\nReglas:\n- Usa solo los datos del JSON. No inventes cargos, personas, empresas, cifras ni fechas.\n- No escribas correos, teléfonos ni direcciones web.\n- No digas que el mapa está completo ni que la cobertura es total.\n- No prometas una solicitud de cotización.\n- Nombra cada celda con vacío por su familia y su nivel, con su motivo y su tarea.\n- Si una celda es simulada, dilo.\n- Entre 20 y 900 caracteres en total, sin título ni viñetas.\n\nResumen del auditor: {{ $json.resumen }}\nCeldas con vacíos: {{ JSON.stringify($json.celdas.filter(c => c.es_vacio).map(c => ({ familia: c.familia, nivel: c.nivel, estado: c.estado_etiqueta, motivo: c.motivo, tarea: c.tarea_correctiva, simulado: c.simulado }))) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b0e7a52-1c1e-4a39-9f0b-0d1a8f6c2a04",
+      "name": "Resumir con Gemini",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "name": "Google Gemini PREVERIX"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.PREVERIX_BASE_URL }}/Preverix/app/api/informe.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Preverix-Token",
+              "value": "={{ $env.PREVERIX_N8N_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ resumen: String($json.content?.parts?.[0]?.text ?? '').trim() }) }}",
+        "options": {}
+      },
+      "id": "5b0e7a52-1c1e-4a39-9f0b-0d1a8f6c2a05",
+      "name": "Guardar informe",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Disparador manual": {
+      "main": [
+        [
+          {
+            "node": "Leer auditoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer auditoria": {
+      "main": [
+        [
+          {
+            "node": "Hay vacios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hay vacios": {
+      "main": [
+        [
+          {
+            "node": "Resumir con Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Resumir con Gemini": {
+      "main": [
+        [
+          {
+            "node": "Guardar informe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}

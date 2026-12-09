@@ -1,6 +1,6 @@
 # Servidor MCP de PREVERIX
 
-Servidor MCP de solo lectura sobre la base `preverix`. Lo usa un asistente, por ejemplo el chat de VS Code, para consultar cargos y afirmaciones sin poder escribir nada. Está escrito en Python con FastMCP, del SDK oficial `mcp`, y se comunica por stdio.
+Servidor MCP de solo lectura sobre la base `preverix`. Lo usa el agente estratega, que es el chat de VS Code en modo Agente, para consultar el expediente, los cargos, las afirmaciones y los vacíos sin poder escribir nada. Tiene cuatro herramientas: `buscar_cargos`, `ver_afirmaciones`, `ver_vacios` y `ver_expediente`. Está escrito en Python con FastMCP, del SDK oficial `mcp`, y se comunica por stdio.
 
 ## Seguridad
 
@@ -38,6 +38,7 @@ El servidor lee cuatro variables. Van en el archivo `.env` de la raíz, que no s
 | `MCP_DB_NAME` | `preverix` |
 | `MCP_DB_USER` | `preverix_ro` |
 | `MCP_DB_PASSWORD` | la clave del paso anterior |
+| `MCP_PHP_BIN` | ruta de php.exe para `ver_vacios`, por ejemplo `C:/xampp/php/php.exe` |
 
 ## VS Code
 
@@ -57,6 +58,8 @@ El servidor lee cuatro variables. Van en el archivo `.env` de la raíz, que no s
 ```
 
 Al abrir la carpeta, VS Code muestra el servidor `preverix` en la lista de servidores MCP; desde ahí se inicia.
+
+Si el proceso arranca sin alguna de las variables `MCP_DB_*` o `MCP_PHP_BIN`, por ejemplo porque `envFile` no se aplicó, el servidor las lee por sí mismo del `.env` de la raíz del proyecto, enmienda E25. Solo carga esas cinco variables y nunca sobrescribe las que ya traiga el entorno. Si aun así falta alguna, escribe en el registro del servidor solo su nombre, nunca su valor.
 
 ## Herramientas
 
@@ -84,6 +87,38 @@ Con `tipo_entidad = "persona"` trae además las afirmaciones de los vínculos de
 - `"vinculo"`: afirmación sobre uno de sus vínculos, con `vinculo_id` y `cargo_codigo`, que es nulo si el vínculo es con un área.
 
 Con los demás tipos de entidad la respuesta no cambia y no lleva `origen`.
+
+### ver_vacios
+
+Sin parámetros. Devuelve el informe del auditor de vacíos sobre las nueve celdas de la matriz familia por nivel, enmienda E17. No reimplementa las reglas en Python: ejecuta `app/auditor/cli.php` con el php de `MCP_PHP_BIN`, y ese script llama a la función `auditar_matriz()` de PHP, la misma que usan la pantalla `app/mapa.php` y el endpoint `app/api/auditoria.php`. El script se conecta con las mismas variables `MCP_DB_*`, es decir con `preverix_ro`, en una transacción de solo lectura.
+
+Cada celda trae `estado`, `motivo`, `es_vacio`, `n_cargos`, `n_afirmaciones`, `tarea_correctiva` y `consultas`. Los cargos con familia o nivel Sin clasificar van en `fuera_de_la_matriz`. Sin vacíos, el `resumen` es Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos. El auditor nunca afirma cobertura total. Las reglas están en design.md §4.2, enmienda E16.
+
+### ver_expediente
+
+Sin parámetros, enmienda E18. Devuelve lo que el agente estratega necesita para el plan R01 de la cuenta Minera Las Bambas:
+
+- `expediente`: cliente, país, oferta, ruta y objetivo de la versión vigente.
+- `hitos_r01`: los seis hitos de R01 en orden, Registro en el canal, Categoría, Interlocutor, Presentación, Evaluación y Solicitud de cotización, con su estado, canal y fuente. Son las acciones del seed; los pasos de un plan aceptado no se mezclan aquí.
+- `cargos`: código, títulos, familia y nivel o Sin clasificar, sede, `simulado`, el estado de evidencia de su título y la lista de sus afirmaciones vigentes, propias y de sus vínculos, cada una con su código.
+- `organizacion_afirmaciones`: las afirmaciones vigentes de la organización, como el canal de registro de proveedores.
+- `fuentes`: código, tipo, dominio o URL, fecha del dato, consulta y si es simulada.
+
+El código de una afirmación es `AF-` más su id, por ejemplo `AF-40`. Es el que el agente cita en `afirmaciones_citadas`; `ver_afirmaciones` también lo devuelve en el campo `codigo`.
+
+## Agente estratega en el chat de VS Code
+
+Ruta B, enmienda E20. El agente consulta y propone; la persona confirma en la pantalla Importar plan y el código escribe.
+
+1. Completa `.env` a partir de `.env.example`, con las variables `MCP_DB_*` del usuario `preverix_ro` y `MCP_PHP_BIN`. No compartas ese archivo ni lo pegues en el chat.
+2. En VS Code abre la vista de servidores MCP, con el comando MCP: List Servers, y arranca `preverix` con Start Server. El estado debe quedar en ejecución.
+3. Abre el chat con Ctrl+Alt+I y, en el selector de modo que está bajo el cuadro de texto, elige Agent.
+4. Pulsa el icono de herramientas del chat y comprueba que `preverix` muestra las cuatro herramientas: `buscar_cargos`, `ver_afirmaciones`, `ver_vacios` y `ver_expediente`. Desactiva las herramientas que puedan escribir archivos o ejecutar comandos, porque el agente estratega no las necesita.
+5. Agrega como contexto el archivo `prompts/estratega_v1.md`, con Add Context o arrastrándolo al chat, y escribe: Sigue las instrucciones del archivo adjunto y genera el plan R01.
+6. Cuando VS Code pida permiso para usar una herramienta de `preverix`, revisa cuál es y acéptalo. Las cuatro son de solo lectura.
+7. Copia el bloque JSON de la respuesta y pégalo en la pantalla Plan R01, Importar plan. Pulsa Validar, corrige con el agente lo que marque cada regla y, si el plan es válido, pulsa Aceptar plan.
+
+El chat nunca necesita la clave de la base: el servidor la lee de `.env` al arrancar.
 
 ## Diferencia con el documento: la familia contratos
 

@@ -34,6 +34,20 @@ function menu_grupos(): array
                 'extraer' => ['texto' => 'Extraer afirmaciones', 'icono' => 'registrar', 'href' => 'extraer.php'],
             ],
         ],
+        'auditoria' => [
+            'texto' => 'Auditoría', 'icono' => 'auditoria', 'href' => 'mapa.php',
+            'sub' => [
+                'mapa'       => ['texto' => 'Mapa y vacíos', 'icono' => 'mapa',      'href' => 'mapa.php'],
+                'simulacion' => ['texto' => 'Simulación',    'icono' => 'auditoria', 'href' => 'mapa.php?simulacion=cobertura_total'],
+            ],
+        ],
+        'plan' => [
+            'texto' => 'Plan R01', 'icono' => 'plan', 'href' => 'plan.php',
+            'sub' => [
+                'importar' => ['texto' => 'Importar plan', 'icono' => 'registrar', 'href' => 'plan.php'],
+            ],
+        ],
+        'reporte' => ['texto' => 'Reporte R01', 'icono' => 'reporte', 'href' => 'reporte.php', 'sub' => []],
     ];
 }
 
@@ -62,7 +76,7 @@ function fecha_de_hoy(): string
  * Abre la página.
  *
  * @param string $titulo   Título de la pantalla.
- * @param string $activo   Grupo resaltado: inicio, expediente, directorio o evidencias.
+ * @param string $activo   Grupo resaltado: inicio, expediente, directorio, evidencias, auditoria, plan o reporte.
  * @param string $accion   HTML ya escapado de las acciones principales, o vacío.
  * @param array  $opciones 'ayuda' => línea que explica la pantalla;
  *                         'sub'   => subopción resaltada;

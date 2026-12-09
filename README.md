@@ -75,3 +75,65 @@ Requisitos: XAMPP con Apache, PHP 8 y MySQL o MariaDB.
 6. Abrir http://localhost/preverix-chulluncuy/app/
 
 El archivo app/config.php no se sube al repositorio.
+
+## Montaje de la base
+
+### Instalación limpia
+
+Importa en este orden, en phpMyAdmin o con el cliente de MySQL:
+
+1. **database/schema.sql:** crea la base preverix con todas las tablas, restricciones y triggers, incluidas las enmiendas E15, E19, E22 y E23. No hace falta ningún ALTER aparte.
+2. **database/seed.sql:** carga los datos de la demostración. Termina con una tabla de controles. Cada fila debe decir OK. Una fila con FALLA indica que el esquema importado no es el de este repositorio.
+
+Desde la raíz del proyecto, en PowerShell:
+
+```powershell
+C:\xampp\mysql\bin\mysql.exe -u root -e "source database/schema.sql"
+C:\xampp\mysql\bin\mysql.exe -u root preverix -e "source database/seed.sql"
+```
+
+Importar schema.sql sobre una base preverix que ya tiene tablas falla en la primera tabla. Para empezar de cero, borra antes la base preverix; se pierden sus datos.
+
+### Usuario de solo lectura
+
+El servidor MCP y las herramientas del agente se conectan con preverix_ro, que solo tiene SELECT.
+
+1. Abre database/mcp_usuario.sql y reemplaza CAMBIA_ESTA_CLAVE por una clave propia. No guardes la clave real en el archivo versionado.
+2. Ejecútalo como root. Crea las dos cuentas, preverix_ro en localhost y preverix_ro en 127.0.0.1, porque PHP y Python pueden conectarse por cualquiera de las dos, y a cada una le concede solo SELECT sobre preverix.
+3. Escribe la misma clave en MCP_DB_PASSWORD del archivo .env.
+4. Para comprobarlo, ejecuta las dos consultas SHOW GRANTS que están comentadas al final del archivo. Cada una debe mostrar solo USAGE y SELECT ON preverix.
+
+El script usa CREATE USER IF NOT EXISTS: si las cuentas ya existen, no cambia su clave y solo vuelve a conceder SELECT.
+
+### Actualizar una base existente sin reimportar
+
+Si tu base es anterior a alguna enmienda y tiene datos que quieres conservar, aplica las migraciones de database/migraciones/ en este orden:
+
+| Archivo | Enmienda | Qué agrega |
+|---|---|---|
+| e15_celdas_consultas.sql | E15 | Consultas del D0 y prioridad baja en las celdas 4 y 7 |
+| e19_planes_r01.sql | E19 | Tabla planes_r01, nueve columnas en acciones y su trigger |
+| e22_informes_origen.sql | E22 | Origen y resumen en informes_auditoria |
+| e23_reinicio_demo.sql | E23 | Excepción de reinicio en trg_acciones_no_borrar |
+
+```powershell
+C:\xampp\mysql\bin\mysql.exe -u root -e "source database/migraciones/e15_celdas_consultas.sql"
+```
+
+Cada migración es idempotente: si la columna, la tabla o la restricción ya existe, la salta, así que ejecutarla dos veces no cambia nada. Al terminar muestra sus controles con OK o FALLA. Una base ya al día no cambia al ejecutarlas.
+
+Para volver al estado de arranque de la demostración sin reimportar, usa database/reiniciar_demo.sql, como se explica en docs/pruebas-dia5.md.
+
+### Solución de problemas: error 176 de Aria en mysql.db
+
+Si MySQL de XAMPP se apaga de golpe, por ejemplo al cerrar el panel o la sesión de Windows con MySQL encendido, la tabla de permisos mysql.db puede quedar dañada. El síntoma es un error 176 de Aria con checksum incorrecto, Read page with wrong checksum, al conectar o al conceder permisos.
+
+Para repararla:
+
+1. Abre el cliente como root: `C:\xampp\mysql\bin\mysql.exe -u root`.
+2. Ejecuta `REPAIR TABLE mysql.db;` y comprueba que la columna Msg_text diga OK.
+3. Ejecuta `FLUSH PRIVILEGES;`.
+4. Vuelve a ejecutar database/mcp_usuario.sql con tu clave para conceder otra vez los permisos de preverix_ro.
+5. Compruébalo con las dos consultas SHOW GRANTS.
+
+Para evitarlo, detén siempre MySQL con el botón Stop del panel de control de XAMPP antes de cerrar el panel o apagar el equipo.

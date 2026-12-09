@@ -35,18 +35,20 @@ VALUES
 -- 3. Celdas de matriz (3 familias x 3 niveles)
 --    Críticas: compras jefatura (2), compras profesional (3), mantenimiento jefatura (8)
 -- ---------------------------------------------------------------------
+-- E15: consultas de la sección F del D0 solo en las tres celdas críticas;
+-- prioridad baja en las celdas 4 y 7, como en el D0.
 INSERT INTO celdas_matriz
-  (id, expediente_id, familia, nivel, aplica, prioridad, es_critica, estado_investigacion)
+  (id, expediente_id, familia, nivel, aplica, prioridad, es_critica, estado_investigacion, consulta_es, consulta_en)
 VALUES
-  (1, 1, 'compras_de_bienes',             'gerencia',                    1, 'media', 0, 'sin_iniciar'),
-  (2, 1, 'compras_de_bienes',             'jefatura_o_superintendencia', 1, 'alta',  1, 'sin_iniciar'),
-  (3, 1, 'compras_de_bienes',             'profesional',                 1, 'alta',  1, 'sin_iniciar'),
-  (4, 1, 'materiales_y_almacenes',        'gerencia',                    1, 'media', 0, 'sin_iniciar'),
-  (5, 1, 'materiales_y_almacenes',        'jefatura_o_superintendencia', 1, 'media', 0, 'sin_iniciar'),
-  (6, 1, 'materiales_y_almacenes',        'profesional',                 1, 'media', 0, 'sin_iniciar'),
-  (7, 1, 'usuario_tecnico_mantenimiento', 'gerencia',                    1, 'media', 0, 'sin_iniciar'),
-  (8, 1, 'usuario_tecnico_mantenimiento', 'jefatura_o_superintendencia', 1, 'alta',  1, 'sin_iniciar'),
-  (9, 1, 'usuario_tecnico_mantenimiento', 'profesional',                 1, 'media', 0, 'sin_iniciar');
+  (1, 1, 'compras_de_bienes',             'gerencia',                    1, 'media', 0, 'sin_iniciar', NULL, NULL),
+  (2, 1, 'compras_de_bienes',             'jefatura_o_superintendencia', 1, 'alta',  1, 'sin_iniciar', '"Las Bambas" jefe de compras abastecimiento', '"Las Bambas" procurement head sourcing'),
+  (3, 1, 'compras_de_bienes',             'profesional',                 1, 'alta',  1, 'sin_iniciar', '"Las Bambas" comprador registro de proveedores', '"Las Bambas" buyer supplier registration'),
+  (4, 1, 'materiales_y_almacenes',        'gerencia',                    1, 'baja',  0, 'sin_iniciar', NULL, NULL),
+  (5, 1, 'materiales_y_almacenes',        'jefatura_o_superintendencia', 1, 'media', 0, 'sin_iniciar', NULL, NULL),
+  (6, 1, 'materiales_y_almacenes',        'profesional',                 1, 'media', 0, 'sin_iniciar', NULL, NULL),
+  (7, 1, 'usuario_tecnico_mantenimiento', 'gerencia',                    1, 'baja',  0, 'sin_iniciar', NULL, NULL),
+  (8, 1, 'usuario_tecnico_mantenimiento', 'jefatura_o_superintendencia', 1, 'alta',  1, 'sin_iniciar', '"Las Bambas" superintendente de mantenimiento planta', '"Las Bambas" maintenance superintendent plant'),
+  (9, 1, 'usuario_tecnico_mantenimiento', 'profesional',                 1, 'media', 0, 'sin_iniciar', NULL, NULL);
 
 -- ---------------------------------------------------------------------
 -- 4. Fuentes: 3 oficiales reales + 3 simuladas del Día 3
@@ -242,4 +244,31 @@ SELECT 'simulados con fuente real = 0' AS control, COUNT(*) AS total FROM afirma
   WHERE a.entidad_tipo IN ('cargo','persona','vinculo') AND f.es_simulado = 0;
 SELECT 'celdas_matriz = 9'             AS control, COUNT(*) AS total FROM celdas_matriz;
 SELECT 'celdas críticas = 3'           AS control, COUNT(*) AS total FROM celdas_matriz WHERE es_critica = 1;
+SELECT 'celdas con consulta = 3'       AS control, COUNT(*) AS total FROM celdas_matriz WHERE consulta_es IS NOT NULL AND consulta_en IS NOT NULL;
+SELECT 'celdas prioridad baja = 2'     AS control, COUNT(*) AS total FROM celdas_matriz WHERE prioridad = 'baja';
 SELECT 'acciones pendientes = 6'       AS control, COUNT(*) AS total FROM acciones WHERE estado = 'pendiente';
+
+-- =====================================================================
+-- Controles de las enmiendas de esquema: una sola tabla, OK o FALLA.
+-- Una instalación limpia con schema.sql y después este archivo debe
+-- dar OK en todas las filas, sin ningún ALTER aparte.
+-- =====================================================================
+SELECT 'E19 existe planes_r01' AS control,
+       IF(COUNT(*) = 1, 'OK', 'FALLA') AS resultado, COUNT(*) AS valor
+  FROM information_schema.TABLES
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'planes_r01'
+UNION ALL
+SELECT 'E19 columnas de acciones = 21', IF(COUNT(*) = 21, 'OK', 'FALLA'), COUNT(*)
+  FROM information_schema.COLUMNS
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'acciones'
+UNION ALL
+SELECT 'E22 informes_auditoria con origen y resumen', IF(COUNT(*) = 2, 'OK', 'FALLA'), COUNT(*)
+  FROM information_schema.COLUMNS
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'informes_auditoria'
+   AND COLUMN_NAME IN ('origen', 'resumen')
+UNION ALL
+SELECT 'E15 celdas con consulta = 3', IF(COUNT(*) = 3, 'OK', 'FALLA'), COUNT(*)
+  FROM celdas_matriz WHERE consulta_es IS NOT NULL AND consulta_en IS NOT NULL
+UNION ALL
+SELECT 'E15 celdas prioridad baja = 2', IF(COUNT(*) = 2, 'OK', 'FALLA'), COUNT(*)
+  FROM celdas_matriz WHERE prioridad = 'baja';
