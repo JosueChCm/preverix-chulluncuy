@@ -322,6 +322,12 @@ Una corrección inserta una fila nueva con la versión siguiente, guarda en `ant
 - `database/mcp_usuario.sql` cubre las dos cuentas, preverix_ro en localhost y en 127.0.0.1, con `CREATE USER IF NOT EXISTS`, solo `GRANT SELECT ON preverix.*` y `FLUSH PRIVILEGES`. Mantiene la clave de ejemplo CAMBIA_ESTA_CLAVE y trae comentadas dos consultas SHOW GRANTS para comprobarlo.
 - El montaje, las migraciones y la reparación del error 176 de Aria en mysql.db se explican en la sección Montaje de la base de `README.md`.
 
+**Enmienda E26. Fuente oficial simulada para la prueba A2.** El número pedido fue E24, que ya eran las migraciones idempotentes, y E25 era el .env del servidor MCP.
+
+- Datos nuevos, sin cambiar la estructura de tablas ni filas existentes: la fuente DEMO-A2-F, oficial del cliente, simulada, con fecha del dato 2026-11-20 y un texto corto que nombra a DEMO-C10. Está al final de las fuentes en `database/seed.sql`, con id 10, y en `database/migraciones/e26_fuente_a2.sql`, que la inserta sin id fijo solo si el código no existe.
+- El código no cumple DEMO-F0% ni DEMO-F-%, así que los controles D3 y D4 del seed no cambian. El control de fuentes pasa de 9 a 10, y hay dos controles nuevos de la fuente.
+- `database/reiniciar_a2.sql` deshace la prueba sin borrar: pasa a histórico toda afirmación vigente de DEMO-A2-F, lo que el trigger de INV-6 ya permite. No hace falta ninguna excepción nueva en los triggers.
+
 ## 4. Contratos de los componentes de IA
 
 Toda salida de Gemini se valida con el esquema de `schemas/` antes de mostrarse o guardarse. Cada llamada registra la versión del prompt en `prompts_usados`.

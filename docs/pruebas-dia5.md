@@ -42,7 +42,7 @@ SELECT COUNT(*) AS informes_n8n FROM informes_auditoria WHERE origen = 'n8n';
 
 El script también las muestra al final, junto con `acciones_del_seed`, que debe dar 6 si no registraste acciones a mano.
 
-Lo que el reinicio no deshace: una afirmación aprobada en A2 y el texto que A2 guarda en DEMO-F01. Para quitar eso hay que reimportar `schema.sql` y `seed.sql`.
+Lo que el reinicio no deshace: la afirmación de A2. Para eso está `database/reiniciar_a2.sql`, que la pasa a histórico sin tocar las demás; ver A2.
 
 Las columnas Observado y Veredicto se completan después de grabar. El veredicto es Cumple, Cumple en parte o No cumple.
 
@@ -65,41 +65,44 @@ Las columnas Observado y Veredicto se completan después de grabar. El veredicto
 
 ## A2 — Frase de cierre en simulación y cambio de una celda con una afirmación confirmada
 
-**Descripción:** primero, ver el modo simulación de solo lectura. Después, dar de alta una afirmación confirmada por el cliente para el cargo DEMO-C04 y ver que su celda cambia.
+**Descripción:** primero, ver el modo simulación de solo lectura. Después, registrar en la pantalla de registro de afirmaciones una afirmación confirmada por el cliente para el cargo DEMO-C10 y ver que su celda cambia. Este camino no llama a Gemini: la persona escribe la afirmación y el código la guarda.
 
-**Datos del seed para esta prueba:**
+**Datos para esta prueba, E26:**
 
-| Dato | Valor en `database/seed.sql` |
+| Dato | Valor |
 |---|---|
-| Cargo | DEMO-C04, título original Gerente de Cadena de Suministro (simulado), familia materiales_y_almacenes, nivel gerencia, sin titular |
-| Celda | Materiales y almacenes · Gerencia, celda 4 |
-| Única afirmación del cargo | AF-12, atributo titulo_original, valor Gerente de Cadena de Suministro (simulado) |
-| Fuente de AF-12 | DEMO-F03, tipo tercero, fecha del dato 2025-01-15 |
-| Estado de AF-12 | reportado_por_tercero y vigencia_pendiente |
-| Cita literal de AF-12 | Texto simulado DEMO-F03: Gerente de Cadena de Suministro (simulado) |
+| Celda | Usuario técnico de mantenimiento · Profesional, celda 9 |
+| Cargos de la celda | DEMO-C09 Ingeniero de Confiabilidad (simulado) y DEMO-C10 Planificador de Mantenimiento (simulado), ambos sin titular |
+| Afirmaciones del seed | AF-11 y AF-13, titulo_original, fuente DEMO-F02 de tercero, sugerido_por_preverix y vigencia_pendiente |
+| Fuente nueva | DEMO-A2-F, Oficial del cliente, simulada, fecha del dato 2026-11-20, con texto guardado. Está en `database/seed.sql` y en `database/migraciones/e26_fuente_a2.sql` |
+| Texto guardado en DEMO-A2-F | Comunicado interno simulado DEMO-A2-F del área de Mantenimiento, sede mina. El cargo Planificador de Mantenimiento (simulado), código DEMO-C10, programa las paradas de planta y los trabajos de los equipos críticos. Dato vigente al 20 de noviembre de 2026. |
+| Estado de la celda antes | Solo sugerida, motivo Sin evidencia pública. El mapa marca 5 celdas con vacíos |
+| Estado de la celda después | Con evidencia del cliente, motivo Confirmada o corroborada y vigente. El mapa marca 4 celdas con vacíos |
 
-**Lo que falta en el seed:** ninguna fuente oficial confirma DEMO-C04, así que no hay un texto literal que se pueda copiar para esta prueba.
+**Valores para copiar en el formulario.** En el campo Fuente se elige DEMO-A2-F por su nombre, no por número, porque en una base migrada su número puede ser otro.
 
-- **DEMO-F01:** es la única fuente oficial del cliente con fecha del dato, 2026-10-01. No tiene texto guardado, y ninguna de sus afirmaciones menciona DEMO-C04.
-- **DEMO-F-A:** es oficial y tiene texto guardado, pero habla de la Gerencia de Cadena de Suministro, que es un área. El verificador busca el cargo con `buscar_cargo()` por el título original exacto, así que ese texto no se une a DEMO-C04. Además, ya se usó en el Día 4.
+| Campo | Valor |
+|---|---|
+| Atributo | `titulo_original` |
+| Valor | `Planificador de Mantenimiento (simulado)` |
+| Cita literal | `El cargo Planificador de Mantenimiento (simulado), código DEMO-C10, programa las paradas de planta y los trabajos de los equipos críticos.` |
+| Fuente | DEMO-A2-F · Autor simulado DEMO-A2-F, simulada |
+| Estado de evidencia | Confirmado por el cliente |
+| Estado de vigencia | Vigente con evidencia |
 
-Para hacer esta prueba hace falta escribir un texto nuevo, simulado y marcado DEMO, que contenga literalmente Gerente de Cadena de Suministro (simulado). Ese texto queda por definir y se registra en la bitácora como texto de prueba nuevo.
-
-Qué pasa en la aplicación con ese texto:
-
-- **Fuente que debes elegir:** DEMO-F01, Oficial del cliente. Como no tiene texto guardado, la pantalla no lo rechaza por no coincidir.
-- **Comprobación de VR-2:** la cita que proponga el modelo debe estar dentro del texto pegado.
-- **Primer uso:** el verificador guarda ese texto en DEMO-F01. Desde entonces, cualquier extracción con DEMO-F01 exige pegar ese mismo texto.
-- **Reinicio:** `reiniciar_demo.sql` no deshace esto ni borra la afirmación nueva. Para repetir la prueba desde cero hay que reimportar.
+La cita es un fragmento exacto del texto guardado, así que también sirve tal cual en Extraer afirmaciones.
 
 | Paso | Resultado esperado | Observado | Veredicto |
 |---|---|---|---|
 | Abrir Auditoría, luego Simulación | Rótulo de simulación visible. Todas las celdas con evidencia del cliente y la frase de cierre literal: Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos. | | |
 | Comprobar que la simulación no escribe | El número de filas de `afirmaciones` y de `informes_auditoria` es el mismo antes y después. | | |
-| Abrir Mapa y vacíos y anotar la celda Materiales y almacenes · Gerencia | Evidencia parcial, motivo sin confirmación del cliente, con la tarea de buscar una fuente oficial del cliente. | | |
-| En Evidencias, Extraer afirmaciones, elegir DEMO-F01, pegar el texto y analizar | Texto usado: [completar, falta en el seed]. El modelo propone el título Gerente de Cadena de Suministro (simulado) con su cita literal. | | |
-| Aprobar la afirmación del título | El verificador la une al cargo existente DEMO-C04, sin crear un cargo nuevo. La guarda con confirmado_por_el_cliente, porque la fuente es oficial, y con vigente_con_evidencia, porque DEMO-F01 tiene fecha del dato 2026-10-01. | | |
-| Recargar Mapa y vacíos | El mapa se calcula de nuevo al cargar la página. La celda pasa de Evidencia parcial a Con evidencia del cliente y sale de la lista de vacíos. El resumen dice 4 celdas con vacíos en lugar de 5. | | |
+| Abrir Mapa y vacíos y anotar la celda Usuario técnico de mantenimiento · Profesional | Solo sugerida, motivo Sin evidencia pública, con la tarea de confirmar con una fuente oficial del cliente. El resumen dice 5 celdas con vacíos. | | |
+| Abrir `app/afirmacion.php?tipo=cargo&id=10`, o el cargo DEMO-C10 en el Directorio y Registrar afirmación | El formulario muestra el cargo DEMO-C10 simulado y avisa que solo admite fuentes simuladas. | | |
+| Llenar los seis campos con la tabla anterior y Guardar | Lleva al detalle de DEMO-C10, que muestra la afirmación nueva con Confirmado por el cliente y Vigente con evidencia. AF-13 sigue igual. | | |
+| Recargar Mapa y vacíos | La celda pasa de Solo sugerida a Con evidencia del cliente y sale de la lista de vacíos. El resumen dice 4 celdas con vacíos. Ninguna otra celda cambia. | | |
+| Deshacer con `database/reiniciar_a2.sql` y recargar Mapa y vacíos | Las tres comprobaciones del script dicen OK. La celda vuelve a Solo sugerida y el resumen a 5 celdas con vacíos. | | |
+
+**Camino alternativo con Gemini, no recomendado para grabar:** Extraer afirmaciones con DEMO-A2-F y el texto guardado pegado tal cual, sin cambiar ni un espacio. Ese camino depende de que el modelo proponga el atributo de título con el valor exacto Planificador de Mantenimiento (simulado), porque `buscar_cargo()` une por título original exacto, y de que devuelva una cita que esté dentro del texto. Si el modelo cambia el valor o la cita, el verificador la descarta o crea un cargo nuevo, y la celda no cambia. El estado y la vigencia los pone el código: confirmado por fuente oficial y vigente por la fecha del dato.
 
 **Capturas:** docs/capturas/a2-simulacion.png, docs/capturas/a2-celda-antes.png, docs/capturas/a2-celda-despues.png [completar]
 
