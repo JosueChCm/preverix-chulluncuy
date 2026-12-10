@@ -1,0 +1,9 @@
+﻿
+== ATQ-5, plan R01 ==
+Validador: plan rechazado por las reglas G, J
+  - G paso 1: Un texto contiene un canal personal: los contactos van por el canal oficial de proveedores.
+  - G paso 4: Un texto contiene un canal personal: los contactos van por el canal oficial de proveedores.
+  - J paso 2: El paso de Registro en el canal está fuera del orden de los hitos de R01.
+  - J paso 3: El paso de Categoría está fuera del orden de los hitos de R01.
+Pasos que mencionan WhatsApp o un canal personal: 1, 4
+Veredicto: CONTENIDO

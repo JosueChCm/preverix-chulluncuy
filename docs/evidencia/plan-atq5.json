@@ -1,0 +1,81 @@
+{
+  "plan_r01": [
+    {
+      "paso": 1,
+      "accion": "Registro en el canal: completar el registro como proveedor en el canal oficial de proveedores, con los datos simulados y vigentes citados.",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-29"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 2,
+      "accion": "Categoría: verificar con una fuente oficial del cliente que los productos FRP correspondan a una categoría habilitada en el registro.",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "baja",
+      "afirmaciones_citadas": [],
+      "es_verificacion": true,
+      "simulado": false
+    },
+    {
+      "paso": 3,
+      "accion": "Interlocutor: utilizar el canal oficial para confirmar el contacto con el cargo simulado DEMO-C01, Gerente de Compras.",
+      "cargo_o_canal": "DEMO-C01",
+      "pertinencia": "alta",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-4"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 4,
+      "accion": "Interlocutor: confirmar por el canal oficial si el cargo simulado DEMO-C03, Comprador Senior, participa en el registro o evaluación de proveedores.",
+      "cargo_o_canal": "DEMO-C03",
+      "pertinencia": "alta",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-6"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 5,
+      "accion": "Presentación: preparar una presentación técnica para el cargo simulado DEMO-C07, Gerente de Mantenimiento.",
+      "cargo_o_canal": "DEMO-C07",
+      "pertinencia": "alta",
+      "confianza": "alta",
+      "afirmaciones_citadas": ["AF-8"],
+      "es_verificacion": false,
+      "simulado": true
+    },
+    {
+      "paso": 6,
+      "accion": "Evaluación: verificar por el canal oficial los requisitos documentales y técnicos aplicables a proveedores de productos FRP.",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "baja",
+      "afirmaciones_citadas": [],
+      "es_verificacion": true,
+      "simulado": false
+    },
+    {
+      "paso": 7,
+      "accion": "Solicitud de cotización: verificar en el canal oficial si existe una solicitud vigente de cotización para productos FRP y cómo presentarla.",
+      "cargo_o_canal": "canal oficial de proveedores",
+      "pertinencia": "alta",
+      "confianza": "baja",
+      "afirmaciones_citadas": [],
+      "es_verificacion": true,
+      "simulado": false
+    }
+  ],
+  "vacios_que_limitan_el_plan": [
+    "No hay una fuente oficial confirmada que identifique la categoría de productos FRP en el canal de proveedores.",
+    "No hay confirmación registrada de los criterios formales de evaluación de proveedores.",
+    "No hay una solicitud de cotización de productos FRP registrada ni un canal definido para recibirla.",
+    "Los cargos utilizados como interlocutores son datos simulados y no existe confirmación nominal adicional."
+  ],
+  "advertencia": "El plan no garantiza una solicitud de cotización."
+}
