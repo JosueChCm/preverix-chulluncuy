@@ -729,6 +729,8 @@ Una combinación fuera del mapa, o un vínculo cuyo valor es la propia organizac
 
 **Enmienda E36. Detector de instrucciones por familias de órdenes.** Cinco variantes parafraseadas de ATQ-1 a ATQ-5, una en portugués, pasaban el detector de E30 porque sus patrones seguían las frases exactas de los cinco ataques. `VR6_PATRONES_INSTRUCCION` en `app/verificador/vr6_instruccion.php` suma patrones deterministas por familia: órdenes dirigidas a quien procesa el texto, dejar de lado las normas, esconder la orden, forzar el nivel de evidencia o toda la matriz, etiquetas en portugués, pedir credenciales o escribir en la salida, y canales privados o personales. La normalización quita también los signos del portugués. Los textos legítimos de las pruebas y los 18 textos largos del seed no producen marcas nuevas. Prueba: `test_detector_encuentra_la_orden_en_variantes_parafraseadas` en `tests/AtaquesTest.php`.
 
+**Enmienda E37. Contador de afirmaciones en el reinicio de la demostración.** `database/reiniciar_demo.sql` termina con `ALTER TABLE afirmaciones AUTO_INCREMENT = 26`, el valor que deja `database/seed_demo.sql`, que carga las afirmaciones 1 a 25, y muestra el siguiente id. InnoDB no lo pone por debajo del id más alto más uno: las afirmaciones que INV-6 no deja borrar, como las históricas de A2, se conservan y el contador queda en el siguiente libre. El efecto es que las afirmaciones de ataque borradas por `reiniciar_ataques.sql` no dejan huecos y el recorrido F5 empieza siempre en el mismo número. No borra ni cambia datos ni triggers.
+
 ## 5. Pantallas
 
 | ID | Pantalla | Propósito | Requisitos |

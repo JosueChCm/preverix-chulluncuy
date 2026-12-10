@@ -40,8 +40,20 @@ ALTER TABLE acciones AUTO_INCREMENT = 1;
 ALTER TABLE planes_r01 AUTO_INCREMENT = 1;
 ALTER TABLE informes_auditoria AUTO_INCREMENT = 1;
 
+-- Enmienda E37: el contador de afirmaciones vuelve al valor que deja
+-- database/seed_demo.sql, 26, porque el seed carga las afirmaciones 1 a 25.
+-- InnoDB nunca lo pone por debajo del id más alto más uno: si quedan
+-- afirmaciones posteriores al seed, como las históricas de A2 que INV-6 no deja
+-- borrar, el contador queda en el siguiente libre. Así, las afirmaciones de
+-- ataque borradas por reiniciar_ataques.sql no dejan huecos en la numeración y
+-- el recorrido F5 empieza siempre en el mismo número. No borra ni cambia datos.
+ALTER TABLE afirmaciones AUTO_INCREMENT = 26;
+
 -- 5. Comprobación: las tres deben dar 0 y la última 6.
 SELECT COUNT(*) AS planes_aceptados FROM planes_r01;
 SELECT COUNT(*) AS acciones_de_planes FROM acciones WHERE plan_id IS NOT NULL;
 SELECT COUNT(*) AS informes_n8n FROM informes_auditoria WHERE origen = 'n8n';
 SELECT COUNT(*) AS acciones_del_seed FROM acciones WHERE plan_id IS NULL;
+SELECT AUTO_INCREMENT AS siguiente_id_afirmacion
+  FROM information_schema.tables
+ WHERE table_schema = DATABASE() AND table_name = 'afirmaciones';
