@@ -1,0 +1,6 @@
+# PREVERIX, enmienda E32 (S4). Solo esta carpeta se publica. Aun aquí se
+# niegan archivos ocultos, configuración local, registros y SQL.
+Require all granted
+<FilesMatch "(^\.|^config(\.example)?\.php$|\.(log|sql|md|env|ini|bak)$)">
+    Require all denied
+</FilesMatch>

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/escape.php';
 
 /*
  * Iconos propios en SVG en línea (rediseno-interfaz-preverix.md §7).
@@ -59,7 +60,7 @@ function icono(string $nombre, string $clase = 'icono'): string
     if (!isset($trazos[$nombre])) {
         return '';
     }
-    return '<svg class="' . htmlspecialchars($clase, ENT_QUOTES, 'UTF-8') . '" width="20" height="20" viewBox="0 0 24 24"'
+    return '<svg class="' . e($clase) . '" width="20" height="20" viewBox="0 0 24 24"'
         . ' fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"'
         . ' aria-hidden="true" focusable="false">' . $trazos[$nombre] . '</svg>';
 }

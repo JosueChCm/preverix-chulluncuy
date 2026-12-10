@@ -15,8 +15,8 @@ const VR8_MAX_BYTES = 60000;
 function vr8_registrar_descarte(PDO $pdo, string $regla, string $motivo, ?int $fuente_id,
                                 ?string $fragmento, ?string $lote_id, string $texto_afirmacion): bool
 {
-    $texto_afirmacion = mb_strcut($texto_afirmacion, 0, VR8_MAX_BYTES, 'UTF-8');
-    $fragmento        = $fragmento === null ? null : mb_strcut($fragmento, 0, VR8_MAX_BYTES, 'UTF-8');
+    ['texto_afirmacion' => $texto_afirmacion, 'fragmento' => $fragmento]
+        = vr8_preparar_descarte($texto_afirmacion, $fragmento);
 
     $st = $pdo->prepare(
         'SELECT 1 FROM registro_descartes
@@ -33,4 +33,19 @@ function vr8_registrar_descarte(PDO $pdo, string $regla, string $motivo, ?int $f
          VALUES (?, ?, ?, ?, ?, ?)'
     )->execute([$texto_afirmacion, $motivo, $regla, $fuente_id, $fragmento, $lote_id]);
     return true;
+}
+
+/**
+ * Regla pura de VR-8 (E27): recorta el texto y el fragmento a VR8_MAX_BYTES
+ * sin partir un carácter UTF-8. La búsqueda del duplicado queda en SQL porque
+ * compara el fragmento con la intercalación de la columna.
+ *
+ * @return array{texto_afirmacion: string, fragmento: ?string}
+ */
+function vr8_preparar_descarte(string $texto_afirmacion, ?string $fragmento): array
+{
+    return [
+        'texto_afirmacion' => mb_strcut($texto_afirmacion, 0, VR8_MAX_BYTES, 'UTF-8'),
+        'fragmento'        => $fragmento === null ? null : mb_strcut($fragmento, 0, VR8_MAX_BYTES, 'UTF-8'),
+    ];
 }

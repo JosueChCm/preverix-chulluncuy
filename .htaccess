@@ -1,0 +1,4 @@
+# PREVERIX, enmienda E32 (S4). La raíz del proyecto no se publica: .env, .git,
+# database/, docs/, mcp/, tests/ y demás quedan denegados. Solo app/ se sirve,
+# con su propio .htaccess.
+Require all denied

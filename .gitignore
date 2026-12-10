@@ -8,3 +8,9 @@ __pycache__/
 app/config.php
 app/logs/
 .venv-p4/
+phpunit.phar
+.phpunit.cache/
+config/config.php
+dist/
+ok.json
+*.log

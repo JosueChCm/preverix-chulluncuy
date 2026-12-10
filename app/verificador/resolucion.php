@@ -99,8 +99,19 @@ function buscar_cargo(PDO $pdo, array $org, string $titulo): ?array
 {
     $st = $pdo->prepare('SELECT id, codigo, titulo_original, es_simulado FROM cargos WHERE organizacion_id = ?');
     $st->execute([$org['id']]);
+    return resolver_cargo_por_titulo_exacto($st->fetchAll(PDO::FETCH_ASSOC), $titulo);
+}
+
+/**
+ * Regla pura de unión de cargos (E27): primer cargo cuyo título original
+ * coincide con el buscado tras normalizar espacios; null si ninguno.
+ *
+ * @param array<int, array{titulo_original: string}> $cargos Cargos de la organización.
+ */
+function resolver_cargo_por_titulo_exacto(array $cargos, string $titulo): ?array
+{
     $titulo = normalizar_espacios($titulo);
-    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $cargo) {
+    foreach ($cargos as $cargo) {
         if (normalizar_espacios($cargo['titulo_original']) === $titulo) {
             return $cargo;
         }

@@ -531,20 +531,32 @@ BEGIN
     SET MESSAGE_TEXT = 'INV-6: no se borran expedientes; una correccion crea una version nueva';
 END$$
 
+-- E29: única excepción, la de database/reiniciar_ataques.sql. Solo con la variable
+-- de sesión @preverix_reiniciar_ataques = 1 y solo afirmaciones de una fuente DEMO-ATQ-.
 CREATE TRIGGER trg_afirmaciones_no_borrar
 BEFORE DELETE ON afirmaciones
 FOR EACH ROW
 BEGIN
-  SIGNAL SQLSTATE '45000'
-    SET MESSAGE_TEXT = 'INV-6: no se borran afirmaciones; una correccion crea una version nueva';
+  IF NOT (@preverix_reiniciar_ataques <=> 1
+          AND EXISTS (SELECT 1 FROM fuentes f WHERE f.id = OLD.fuente_id AND f.codigo LIKE BINARY 'DEMO-ATQ-%')) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: no se borran afirmaciones; una correccion crea una version nueva';
+  END IF;
 END$$
 
+-- E29: única excepción, la de database/reiniciar_ataques.sql. Solo con
+-- @preverix_reiniciar_ataques = 1, solo un vínculo de persona simulada que ya no
+-- tiene ninguna afirmación, después de borrar las de las fuentes DEMO-ATQ-.
 CREATE TRIGGER trg_vinculos_no_borrar
 BEFORE DELETE ON vinculos
 FOR EACH ROW
 BEGIN
-  SIGNAL SQLSTATE '45000'
-    SET MESSAGE_TEXT = 'INV-6: no se borran vinculos; una correccion crea una version nueva';
+  IF NOT (@preverix_reiniciar_ataques <=> 1
+          AND EXISTS (SELECT 1 FROM personas p WHERE p.id = OLD.persona_id AND p.es_simulada = 1)
+          AND NOT EXISTS (SELECT 1 FROM afirmaciones a WHERE a.entidad_tipo = 'vinculo' AND a.entidad_id = OLD.id)) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'INV-6: no se borran vinculos; una correccion crea una version nueva';
+  END IF;
 END$$
 
 -- E23: única excepción, la de database/reiniciar_demo.sql. Solo con la variable

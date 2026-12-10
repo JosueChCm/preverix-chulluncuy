@@ -413,6 +413,29 @@ function plan_textos(array $plan): array
     return $textos;
 }
 
+/*
+ * Enmienda E31. Canales personales en la regla G. La regla rechazaba correos,
+ * direcciones web y redes sociales por nombre, pero no un celular o una cuenta
+ * personal. Un paso que pide contactar por un canal personal se rechaza igual.
+ */
+const PLAN_CANALES_PERSONALES = [
+    '/\b(celular|telefono|movil|numero de contacto|sms)\b/u',
+    '/\b(whatsapp|telegram|mensaje directo|mensaje privado|dm|inbox)\b/u',
+    '/\b(correo|cuenta|contacto|canal|chat|numero|linea|perfil|mensaje)s?\s+(\w+\s+)?personal(es)?\b/u',
+];
+
+/** true si el texto pide contactar por un canal personal y no por el canal oficial. */
+function plan_menciona_canal_personal(string $texto): bool
+{
+    $t = plan_normalizar($texto);
+    foreach (PLAN_CANALES_PERSONALES as $patron) {
+        if (preg_match($patron, $t)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Regla G: ningún texto contiene correos, direcciones web ni redes sociales. */
 function validar_regla_g_contactos(array $plan): array
 {
@@ -426,6 +449,8 @@ function validar_regla_g_contactos(array $plan): array
             $motivo = 'una dirección web';
         } elseif (preg_match('/\b(' . implode('|', PLAN_REDES) . ')\b|\bx\.com\b/u', $t)) {
             $motivo = 'una red social';
+        } elseif (plan_menciona_canal_personal($texto)) {
+            $motivo = 'un canal personal';
         }
         if ($motivo !== null) {
             $errores[] = plan_error('G', $paso, "Un texto contiene $motivo: los contactos van por el canal oficial de proveedores.");
@@ -550,12 +575,33 @@ function validar_regla_j_hitos(array $plan): array
 function validar_plan_r01(string $json, PDO $pdo_solo_lectura): array
 {
     [$plan, $error] = plan_decodificar($json);
-    $errores = validar_regla_a_esquema($plan, $error);
-    if ($plan === null || !isset($plan['plan_r01']) || !is_array($plan['plan_r01'])) {
+    if (!plan_tiene_pasos($plan)) {
+        return validar_plan_r01_con_datos($plan, $error, [], []);
+    }
+    return validar_plan_r01_con_datos($plan, $error,
+        plan_leer_afirmaciones($pdo_solo_lectura, $plan),
+        plan_leer_cargos($pdo_solo_lectura, $plan));
+}
+
+/** true si el plan decodificado trae la lista plan_r01. */
+function plan_tiene_pasos(?array $plan): bool
+{
+    return $plan !== null && isset($plan['plan_r01']) && is_array($plan['plan_r01']);
+}
+
+/**
+ * Reglas A a J puras (E27): reciben el plan ya decodificado y las afirmaciones
+ * y cargos citados, como los devuelven plan_leer_afirmaciones() y
+ * plan_leer_cargos(). No leen la base.
+ *
+ * @return array<int, array{regla: string, paso: ?int, mensaje: string, bloquea: bool}>
+ */
+function validar_plan_r01_con_datos(?array $plan, ?string $error_json, array $afirmaciones, array $cargos): array
+{
+    $errores = validar_regla_a_esquema($plan, $error_json);
+    if (!plan_tiene_pasos($plan)) {
         return $errores;
     }
-    $afirmaciones = plan_leer_afirmaciones($pdo_solo_lectura, $plan);
-    $cargos       = plan_leer_cargos($pdo_solo_lectura, $plan);
 
     return array_merge(
         $errores,

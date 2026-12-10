@@ -21,6 +21,15 @@ function vr1_cargar_esquema(): array
 }
 
 /**
+ * Regla pura de VR-1 sobre la respuesta completa (E27): null si cumple; si no,
+ * la descripción del incumplimiento. Una respuesta que no fue JSON llega como null.
+ */
+function vr1_validar_respuesta(?array $datos, array $esquema): ?string
+{
+    return $datos === null ? 'la respuesta no es JSON válido' : vr1_validar_esquema($datos, $esquema);
+}
+
+/**
  * Comprueba un valor contra el subconjunto de esquema que usa extractor.json:
  * type, properties, required, items, enum y nullable.
  *

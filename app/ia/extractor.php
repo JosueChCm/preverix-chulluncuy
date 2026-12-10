@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../verificador/normalizar.php';
 require_once __DIR__ . '/../verificador/vr1_esquema.php';
+require_once __DIR__ . '/../entorno.php';
 
 /*
  * Cliente del extractor (design.md §4.1). Llama a Gemini y devuelve las
@@ -14,7 +15,6 @@ require_once __DIR__ . '/../verificador/vr1_esquema.php';
  */
 
 const EXTRACTOR_PROMPT  = __DIR__ . '/../../prompts/extractor_v2.md';
-const EXTRACTOR_ENV     = __DIR__ . '/../../.env';
 const GEMINI_URL        = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent';
 const EXTRACTOR_LOG_DIR = __DIR__ . '/../logs';
 const EXTRACTOR_LOG     = EXTRACTOR_LOG_DIR . '/extractor.log';
@@ -24,31 +24,15 @@ const EXTRACTOR_LOG_MAX = 500;
 final class ExtractorConfigError extends RuntimeException {}
 
 /**
- * Lee el .env de la raíz: líneas CLAVE=valor, sin comentarios.
+ * Configuración de config.php o .env, ver app/entorno.php.
  */
 function extractor_env(): array
 {
-    static $env = null;
-    if ($env !== null) {
-        return $env;
+    // E32 y E34: misma configuración que el resto de la aplicación, ver app/entorno.php.
+    if (!preverix_config_existe()) {
+        throw new ExtractorConfigError('Falta la configuración: crea config/config.php desde config/config.example.php, o el archivo .env desde .env.example.');
     }
-    if (!is_file(EXTRACTOR_ENV)) {
-        throw new ExtractorConfigError('Falta el archivo .env en la raíz del proyecto. Cópialo desde .env.example.');
-    }
-    $env = [];
-    foreach (file(EXTRACTOR_ENV, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $linea) {
-        $linea = trim($linea);
-        if ($linea === '' || $linea[0] === '#' || !str_contains($linea, '=')) {
-            continue;
-        }
-        [$clave, $valor] = explode('=', $linea, 2);
-        $valor = trim($valor);
-        if (strlen($valor) >= 2 && ($valor[0] === '"' || $valor[0] === "'") && $valor[-1] === $valor[0]) {
-            $valor = substr($valor, 1, -1);
-        }
-        $env[trim($clave)] = $valor;
-    }
-    return $env;
+    return preverix_env();
 }
 
 /**

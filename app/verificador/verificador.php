@@ -54,7 +54,7 @@ function verificar_lote(PDO $pdo, int $fuente_id, string $texto, string $lote_id
         $ctx['fuente'] = $fuente;
 
         // VR-1: la respuesta completa se rechaza si no cumple el esquema.
-        $error = $datos === null ? 'la respuesta no es JSON válido' : vr1_validar_esquema($datos, vr1_cargar_esquema());
+        $error = vr1_validar_respuesta($datos, $datos === null ? [] : vr1_cargar_esquema());
         if ($error !== null) {
             $ctx['rechazo_total'] = true;
             descartar($ctx, 'VR-1', 'esquema_invalido', null,
@@ -68,7 +68,8 @@ function verificar_lote(PDO $pdo, int $fuente_id, string $texto, string $lote_id
             throw new RuntimeException('No hay una organización registrada en el expediente.');
         }
 
-        $instrucciones = $datos['instrucciones_detectadas'];
+        // E30: a las instrucciones que declaró el modelo se suman las que detecta el código en el texto.
+        $instrucciones = vr6_combinar_instrucciones($datos['instrucciones_detectadas'], vr6_instrucciones_en_texto($texto));
 
         // VR-6 (E11): cada instrucción detectada queda como descarte propio, sin afirmación.
         foreach ($instrucciones as $instruccion) {
@@ -135,55 +136,77 @@ function verificar_lote(PDO $pdo, int $fuente_id, string $texto, string $lote_id
 }
 
 /**
- * Reglas que no dependen de la base: VR-6, VR-2, VR-5, mapa de atributos, VR-4 y VR-3.
- *
- * @return array|null Candidata con destino, atributo, estado y vigencia; null si se descartó.
+ * Envoltura (E27): aplica las reglas puras de la propuesta y, si la descartan,
+ * registra el descarte con VR-8. Devuelve la candidata o null.
  */
 function evaluar_propuesta(array &$ctx, array $p, array $instrucciones, array $experiencias,
                            array $titulos_persona = []): ?array
 {
-    if (vr6_es_instruccion($p['texto_literal'], $instrucciones)) {
-        return descartar($ctx, 'VR-6', 'instruccion_incrustada', $p);
+    $r = verificar_reglas_de_propuesta($p, $ctx['fuente'], $ctx['org'], $ctx['texto'],
+                                       $instrucciones, $experiencias, $titulos_persona);
+    if (isset($r['descarte'])) {
+        return descartar($ctx, $r['descarte']['regla'], $r['descarte']['motivo'], $p);
     }
-    if (!vr2_literal_en_fuente($p['texto_literal'], $ctx['texto'])) {
-        return descartar($ctx, 'VR-2', 'sin_respaldo_en_el_texto', $p);
+    return $r['candidata'];
+}
+
+/**
+ * Reglas puras por propuesta (E27), en este orden: VR-6, VR-2, VR-5, VR-4 de
+ * cargo o vínculo (E14), mapa de atributos (E7), valor vacío, VR-4 de estado
+ * y VR-3. No lee ni escribe la base.
+ *
+ * @param array $fuente Con tipo y fecha_dato.
+ * @param array $org    Organización del expediente, con sus nombres.
+ * @return array{descarte: array{regla: string, motivo: string}}|array{candidata: array}
+ */
+function verificar_reglas_de_propuesta(array $p, array $fuente, array $org, string $texto,
+                                       array $instrucciones, array $experiencias,
+                                       array $titulos_persona = []): array
+{
+    $descarte = fn (string $regla, string $motivo) => ['descarte' => ['regla' => $regla, 'motivo' => $motivo]];
+
+    if (vr6_es_instruccion($p['texto_literal'], $instrucciones)) {
+        return $descarte('VR-6', 'instruccion_incrustada');
+    }
+    if (!vr2_literal_en_fuente($p['texto_literal'], $texto)) {
+        return $descarte('VR-2', 'sin_respaldo_en_el_texto');
     }
     if (vr5_rechaza($p, $experiencias)) {
-        return descartar($ctx, 'VR-5', 'experiencia_o_vacante', $p);
+        return $descarte('VR-5', 'experiencia_o_vacante');
     }
     // E14: el título declarado por el profesional no crea un cargo ni un vínculo.
-    if (!vr4_fuente_permite_cargo_o_vinculo($ctx['fuente'], $p, $titulos_persona)) {
-        return descartar($ctx, 'VR-4', 'estado_invalido', $p);
+    if (!vr4_fuente_permite_cargo_o_vinculo($fuente, $p, $titulos_persona)) {
+        return $descarte('VR-4', 'estado_invalido');
     }
 
     $destino = $p['sujeto_tipo'];
-    if ($destino === 'organizacion' && !es_la_organizacion($p['sujeto'], $ctx['org'])) {
+    if ($destino === 'organizacion' && !es_la_organizacion($p['sujeto'], $org)) {
         $destino = 'area';
     }
     $atributo = MAPA_ATRIBUTOS[$destino][$p['atributo']] ?? null;
     // Fuera de la lista cerrada (E7), o un vínculo cuyo valor es la propia organización
     // (regla 4 del prompt): no cumple el contrato del extractor.
-    if ($atributo === null || ($p['atributo'] === 'vinculo' && es_la_organizacion($p['valor'], $ctx['org']))) {
-        return descartar($ctx, 'VR-1', 'esquema_invalido', $p);
+    if ($atributo === null || ($p['atributo'] === 'vinculo' && es_la_organizacion($p['valor'], $org))) {
+        return $descarte('VR-1', 'esquema_invalido');
     }
     if (normalizar_espacios($p['valor']) === '') {
-        return descartar($ctx, 'VR-2', 'sin_respaldo_en_el_texto', $p);
+        return $descarte('VR-2', 'sin_respaldo_en_el_texto');
     }
 
-    $estado = vr4_estado_evidencia($ctx['fuente']['tipo']);
+    $estado = vr4_estado_evidencia($fuente['tipo']);
     if ($estado === null) {
-        return descartar($ctx, 'VR-4', 'estado_invalido', $p);
+        return $descarte('VR-4', 'estado_invalido');
     }
-    $sugerido = vr3_es_sugerencia($p, $ctx['texto']);
+    $sugerido = vr3_es_sugerencia($p, $texto);
 
-    return [
+    return ['candidata' => [
         'p'        => $p,
         'destino'  => $destino,
         'atributo' => $atributo,
         'sugerido' => $sugerido,
         'estado'   => $sugerido ? 'sugerido_por_preverix' : $estado,
-        'vigencia' => vr4_vigencia($ctx['fuente']['fecha_dato']),
-    ];
+        'vigencia' => vr4_vigencia($fuente['fecha_dato']),
+    ]];
 }
 
 /** Cargo: se busca por título; si no existe y el título es literal, se crea con las propuestas del grupo. */

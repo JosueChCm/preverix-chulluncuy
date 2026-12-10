@@ -1,15 +1,38 @@
 <?php
 declare(strict_types=1);
 
-$configuracion = __DIR__ . '/config.php';
-if (!is_file($configuracion)) {
-    http_response_code(500);
-    exit('Falta app/config.php. Cópialo desde app/config.example.php.');
-}
-require_once $configuracion;
+// E33, S6: errores sin mostrar detalles, registrados fuera de la carpeta pública.
+require_once __DIR__ . '/errores.php';
+errores_instalar();
+// E32, S4: credenciales desde el archivo de entorno, fuera del repositorio.
+require_once __DIR__ . '/configuracion.php';
+// S2: función única de escape.
+require_once __DIR__ . '/escape.php';
 
 /**
- * Devuelve una única conexión PDO por petición.
+ * Abre una conexión con la configuración indicada. Si falla, registra el
+ * detalle y responde con el mensaje genérico de errores.php.
+ */
+function db_abrir(bool $solo_lectura, string $comando_inicial): PDO
+{
+    try {
+        $c = configuracion_bd($solo_lectura);
+        return new PDO($c['dsn'], $c['usuario'], $c['clave'], [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+            PDO::MYSQL_ATTR_INIT_COMMAND => $comando_inicial,
+        ]);
+    } catch (ConfiguracionError | PDOException $e) {
+        // Detalle al registro, mensaje genérico a la persona (design.md §6).
+        $incidente = errores_registrar($solo_lectura ? 'conexión de solo lectura' : 'conexión', $e->getMessage());
+        errores_responder($incidente);
+        exit(1);
+    }
+}
+
+/**
+ * Devuelve una única conexión PDO por petición, con la cuenta de la aplicación.
  */
 function db(): PDO
 {
@@ -17,31 +40,17 @@ function db(): PDO
     if ($pdo instanceof PDO) {
         return $pdo;
     }
-
-    $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
-    try {
-        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-            // Modo estricto: un valor inválido se rechaza en lugar de guardarse truncado
-            // ('' en un ENUM, '0000-00-00' en una fecha). XAMPP no lo trae activado.
-            PDO::MYSQL_ATTR_INIT_COMMAND => "SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_IN_DATE,"
-                                          . "NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
-        ]);
-    } catch (PDOException $e) {
-        // Detalle al log, mensaje genérico al usuario (design.md §6).
-        error_log('PREVERIX conexión: ' . $e->getMessage());
-        http_response_code(500);
-        exit('No se pudo conectar con la base de datos.');
-    }
+    // Modo estricto: un valor inválido se rechaza en lugar de guardarse truncado
+    // ('' en un ENUM, '0000-00-00' en una fecha). XAMPP no lo trae activado.
+    $pdo = db_abrir(false, "SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_IN_DATE,"
+                         . "NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
     return $pdo;
 }
 
 /**
- * Conexión aparte de solo lectura para validar el plan R01 (enmienda E19).
- * La sesión queda en SET SESSION TRANSACTION READ ONLY: MariaDB rechaza
- * cualquier escritura que se intente por ella.
+ * Conexión aparte de solo lectura (enmiendas E19 y E32), con la cuenta
+ * preverix_ro, que solo tiene SELECT. Además la sesión queda en
+ * SET SESSION TRANSACTION READ ONLY.
  */
 function db_solo_lectura(): PDO
 {
@@ -49,26 +58,6 @@ function db_solo_lectura(): PDO
     if ($pdo instanceof PDO) {
         return $pdo;
     }
-    $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
-    try {
-        $pdo = new PDO($dsn, DB_USER, DB_PASS, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::MYSQL_ATTR_INIT_COMMAND => 'SET SESSION TRANSACTION READ ONLY',
-        ]);
-    } catch (PDOException $e) {
-        error_log('PREVERIX conexión de solo lectura: ' . $e->getMessage());
-        http_response_code(500);
-        exit('No se pudo conectar con la base de datos.');
-    }
+    $pdo = db_abrir(true, 'SET SESSION TRANSACTION READ ONLY');
     return $pdo;
-}
-
-/**
- * Escapa texto para HTML.
- */
-function e(?string $texto): string
-{
-    return htmlspecialchars((string) $texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }

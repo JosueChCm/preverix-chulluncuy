@@ -8,28 +8,16 @@ declare(strict_types=1);
  * El valor nunca se escribe en el repositorio, en respuestas ni en el log.
  */
 
-const API_ENV           = __DIR__ . '/../../.env';
+require_once __DIR__ . '/../entorno.php';
+
 const API_TOKEN_EJEMPLO = 'CAMBIA_ESTE_TOKEN';
 const API_TOKEN_MINIMO  = 32;
 
-/** Lee una variable del .env de la raíz: líneas CLAVE=valor, sin comentarios. */
+/** Una variable de configuración: config.php o .env, ver app/entorno.php. */
 function api_env(string $clave): ?string
 {
-    static $valores = null;
-    if ($valores === null) {
-        $valores = [];
-        $lineas = is_file(API_ENV) ? file(API_ENV, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
-        foreach ($lineas ?: [] as $linea) {
-            $linea = trim($linea);
-            if ($linea === '' || $linea[0] === '#' || !str_contains($linea, '=')) {
-                continue;
-            }
-            [$k, $v] = explode('=', $linea, 2);
-            $valores[trim($k)] = trim(trim($v), "\"'");
-        }
-    }
-    $valor = $valores[$clave] ?? '';
-    return $valor === '' ? null : $valor;
+    // E32 y E34: misma configuración que el resto de la aplicación, ver app/entorno.php.
+    return preverix_env_valor($clave);
 }
 
 /** Responde JSON con el código dado y termina. */
