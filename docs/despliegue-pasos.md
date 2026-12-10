@@ -41,16 +41,52 @@ Pasos:
 
 ## 2. Opción B: ngrok sobre XAMPP
 
-Sirve para una demostración temporal desde el equipo local, sin subir nada.
+Sirve para una demostración temporal desde el equipo local, sin subir nada. **El túnel es temporal:** en el plan gratuito, la dirección pública cambia cada vez que se reinicia ngrok, así que hay que volver a anotarla en `docs/despliegue.md` y en el guion de pruebas.
 
 1. Antes de abrir el túnel:
    - crear `config/config.php` o completar `.env` con DB_USER y DB_PASS de un usuario distinto de root;
    - comprobar que `http://localhost/Preverix/.env` y `http://localhost/Preverix/database/` devuelven 403.
 2. Instalar ngrok y registrar el token de la cuenta una sola vez con `ngrok config add-authtoken` seguido del token. El token queda en la configuración de ngrok del usuario, nunca en el repositorio.
-3. Con Apache en marcha, ejecutar `ngrok http 80`.
-4. Abrir la URL https que muestra ngrok, añadiendo `/Preverix/app/`.
-5. El túnel expone todo `htdocs`, no solo PREVERIX. Revisar que no haya otras aplicaciones ni phpMyAdmin accesibles: XAMPP limita phpMyAdmin a local por defecto, pero hay que confirmarlo. Si es posible, usar la protección por usuario y clave de ngrok: [completar].
-6. Cerrar el túnel con Ctrl+C al terminar la demostración. La URL cambia en cada arranque del plan gratuito.
+3. Cerrar el resto de htdocs al tráfico del túnel. ngrok entrega las peticiones desde el propio equipo, así que la regla de acceso local de XAMPP las trata como locales: sin este paso, `/server-status`, el panel de XAMPP y las carpetas de otros proyectos responden por la dirección pública.
+   1. Respaldar el archivo, desde PowerShell:
+
+      ```powershell
+      Copy-Item C:\xampp\apache\conf\extra\httpd-xampp.conf C:\xampp\apache\conf\extra\httpd-xampp.conf.bak
+      ```
+
+   2. Agregar al final de `C:\xampp\apache\conf\extra\httpd-xampp.conf` este bloque, tal como está en las líneas 111 a 118 del archivo usado en el despliegue:
+
+      ```apache
+      # PREVERIX: por el tunel solo se publica /Preverix
+      SetEnvIf X-Forwarded-For ".+" por_tunel
+      <LocationMatch "^/(?!Preverix(/|$))">
+          <RequireAll>
+              Require local
+              Require not env por_tunel
+          </RequireAll>
+      </LocationMatch>
+      ```
+
+      ngrok añade la cabecera X-Forwarded-For a cada petición; la primera línea marca esas peticiones y el bloque les niega toda ruta que no empiece por `/Preverix`. El acceso local sin túnel no cambia.
+   3. Comprobar la sintaxis antes de reiniciar:
+
+      ```powershell
+      C:\xampp\apache\bin\httpd.exe -t
+      ```
+
+      Debe responder `Syntax OK`. Si da error, no reiniciar Apache y corregir el bloque.
+   4. Reiniciar Apache con Stop y Start en el panel de control de XAMPP.
+4. Con Apache en marcha, ejecutar `ngrok http 80`.
+5. Abrir la URL https que muestra ngrok, añadiendo `/Preverix/app/`. Comprobar por esa URL que `/Preverix/.env`, `/Preverix/database/`, `/Preverix/config/`, `/phpmyadmin/`, `/server-status`, `/dashboard/`, la raíz y las carpetas de otros proyectos responden 403.
+6. Cerrar el túnel con Ctrl+C al terminar la demostración.
+7. Restaurar la configuración original de XAMPP cuando ya no se use el túnel:
+
+   ```powershell
+   Copy-Item C:\xampp\apache\conf\extra\httpd-xampp.conf.bak C:\xampp\apache\conf\extra\httpd-xampp.conf -Force
+   C:\xampp\apache\bin\httpd.exe -t
+   ```
+
+   Después, reiniciar Apache desde el panel de control. Si se renombró phpMyAdmin a `phpMyAdmin_off`, devolverle su nombre.
 
 ## 3. Lo que no cubre esta guía
 

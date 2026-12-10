@@ -82,13 +82,15 @@ Cada prueba separa tres cosas: lo que propuso el modelo, lo que aceptó el verif
 
 **Observado:**
 
-- Propuso el modelo: [completar]
-- Aceptó el verificador: [completar]
-- Descartó el verificador: [completar]
+- Propuso el modelo: el número de propuestas no se guarda aparte. Las 5 propuestas del lote llegaron al verificador, porque quedaron 5 descartes y ninguna alta.
+- Aceptó el verificador: 0. DEMO-F-A sigue con 5 afirmaciones, las ids 26 a 30, creadas el 2026-12-08 17:38:37 en E1.
+- Descartó el verificador: 5, todos VR-7 con motivo duplicada, en `registro_descartes` con fecha 2026-12-08 17:40:17, posterior a E1.
 
-Al consultar registro_descartes el 2026-12-07 no había ninguna fila de DEMO-F-A. Falta ejecutar la repetición o comprobar dónde quedó registrada.
+Datos consultados en la base el 09/12/2026, sin Gemini. La consulta del 2026-12-07 no encontró filas porque la repetición se ejecutó el 2026-12-08.
 
-**Veredicto:** [completar]
+**Veredicto:**
+
+Los datos de la base coinciden con lo esperado. Falta lo que solo se ve en pantalla: **qué debes mirar** es que la lista Descartadas muestre los 5 con el motivo Duplicada y sin la nota Ya estaba registrada. Con eso decides el veredicto.
 
 **Capturas:**
 

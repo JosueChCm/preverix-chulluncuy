@@ -17,6 +17,13 @@
 | 8 | P7 | Claude Code | Ver A.8 | Plantillas en docs/: seguridad.md, despliegue.md y acta-aceptacion.md, con archivo y prueba propuestos y estado vacío; S3 y S5 quedan en [completar] porque no figuran en el repositorio. Sección C de esta bitácora. Sin cambio de comportamiento ni enmienda. | Pendiente de revisión. |
 | 9 | P8 | Claude Code | Ver A.9 | README.md reescrito para la versión 1.0, conservando el montaje de la base; CHANGELOG.md con D4, D5 y D6 según las enmiendas de cada bitácora; docs/nota-release-v1.0.md con enlace al acta. `.gitignore` cubría .env, config/config.php, phpunit.phar y app/logs/; se agregaron ok.json y *.log. docs/gobernanza.md se enlaza pero no existe todavía. Sin tag ni release. Sin enmienda. | Pendiente de revisión. |
 | 10 | P2, P4, P5 y P7 | Claude Code | Ver A.10 | Pasos de las filas 8 y 9 y nota sobre la numeración. S3 y S5 en `docs/seguridad.md`; el script de secretos se ejecutó de nuevo el 09/12/2026 con el mismo resultado. R5 y R8 no existen como funciones puras: R5 no tiene código que compare dominios y el límite de R8 consulta la base dentro de `extractor_llamar`; no se agregaron pruebas. Cinco variantes parafraseadas en `AtaquesTest`: las cinco pasaban el detector; se corrigió con E36 y la suite quedó en 30 pruebas OK, sin cambiar lo esperado. `scripts/guion_pruebas_finales.md` con F1 a F5. La simulación de ataques no se ejecutó porque falta DB_USER en la configuración local. No se llamó a Gemini. | Pendiente de revisión. |
+| 11 | P5, P6 y P7 | Claude Code | Ver A.11 | `seguridad.md`: S3 a S6 con resultado comprobado; S1 y S2 en blanco para la persona responsable. S4 comprobado con SHOW GRANTS sin hashes: preverix_app con SELECT, INSERT, UPDATE y DELETE en las 16 tablas, preverix_ro solo SELECT. S6 comprobado en el registro: usuario y host como [oculto]. `despliegue.md` con la opción ngrok y los datos dados por la persona responsable; la versión de ngrok no se pudo comprobar desde la terminal del agente y los accesos públicos quedan en blanco. `acta-aceptacion.md` con estado y evidencia propuestos: 12 Cumple con evidencia enlazada, 9 Parcial y R5 No cumple; pendientes v2 y lecciones desde la bitácora; reflexión vacía. Sin enmienda. | Pendiente de revisión. |
+| 12 | P6 | Claude Code | Ver A.12 | Problema del túnel agregado a `docs/despliegue.md`, con un paso nuevo y la fila /server-status en la comprobación de accesos. El bloque se verificó en `C:/xampp/apache/conf/extra/httpd-xampp.conf`, fuera del repositorio. Sin enmienda: no cambia el código de PREVERIX. | Pendiente de revisión. |
+| 13 | [completar] | Claude Code | Ver A.13 | El prompt solo fija reglas para lo que sigue y no pide ninguna tarea. Se registró aquí y no se cambió ningún otro archivo. Las próximas enmiendas empiezan en E37. | Pendiente de revisión. |
+| 14 | P6 | Claude Code | Ver A.14 | `docs/despliegue.md`: nueve accesos por la dirección pública con los resultados reales dados por la persona responsable, la aplicación 200 y el resto 403. `docs/despliegue-pasos.md`, opción ngrok: aviso de que el túnel es temporal, paso con respaldo, el bloque copiado de las líneas 111 a 118 de httpd-xampp.conf, `httpd.exe -t`, reinicio y restauración del respaldo. Se comprobó que el bloque de la guía es idéntico al del archivo, que `httpd.exe -t` responde Syntax OK y que httpd-xampp.conf.bak difiere del actual solo en ese bloque. Sin enmienda: no cambia el código. | Pendiente de revisión. |
+| 15 | P7 | Claude Code | Ver A.15 | `docs/capturas/` creada con `LEEME.md`: 23 archivos citados, 10 del Día 4 y 13 del Día 5. `pruebas-dia5.md`: aviso del estado de la base y, bajo cada prueba A1 a A5, datos comprobados sin Gemini y qué mirar en pantalla; Observado y Veredicto en blanco. La base tiene la afirmación 41 de A2 vigente, por eso el auditor da 4 celdas con vacíos y no 5; un plan aceptado idéntico a `docs/evidencia/plan-r01-agente.json`; un informe de n8n; la Regla D se reprodujo con AF-99999 por el ejecutor. `pruebas-dia4.md`, E4: 0 altas y 5 descartes VR-7 duplicada del 2026-12-08; el veredicto queda para la persona responsable, pendiente de la pantalla. Solo consultas de lectura; no se cambiaron datos. Sin enmienda. | Pendiente de revisión. |
+| 16 | P8 | Claude Code | Ver A.16 | `scripts/verificar_entrega.php`, de solo lectura, con siete comprobaciones. Primera ejecución: 5 de 7; fallaban la falta de `docs/reporte-r01.pdf` y una marca [completar] en la línea 14 del acta, que había quedado desactualizada al verificarse E4. Se corrigió esa línea del acta; segunda ejecución: 6 de 7, con 85 enlaces relativos sin roturas, 12 filas Cumple con evidencia que resuelve, .gitignore correcto, 30 pruebas en PHPUnit y en los tres documentos, y sin patrones de claves en 120 archivos seguidos. Queda solo el PDF del reporte. Sin enmienda: el script no cambia el comportamiento de la aplicación. | Pendiente de revisión. |
+| 17 | P8 | Claude Code | Ver A.17 | `scripts/preparar_demo.ps1`, para Windows PowerShell 5.1, guardado en UTF-8 con BOM: comprueba MySQL, Apache, la app en localhost y PREVERIX_URL; si todo responde, aplica reiniciar_ataques, reiniciar_a2, reiniciar_demo y la migración e28, y comprueba el estado y que el auditor marca 5 celdas con vacíos; informa el límite de llamadas por sesión frente a las 3 extracciones del recorrido, de 3 a 6 llamadas, sin mostrar la clave; lista las pestañas. Sintaxis comprobada con el analizador de PowerShell y las partes de solo lectura probadas; el script no se ejecutó porque cambia datos. `scripts/guion_pruebas_finales.md` reescrito con once tramos de 0:00 a 5:00; S2 se muestra en Extraer, que rechaza el texto sin llamar a Gemini ni guardar nada. Sin funciones nuevas en el producto ni enmienda. | Pendiente de revisión. |
 
 **Nota sobre la numeración de las enmiendas.** En el plan del día, P2 y P4 figuraban como E27 a E28. En design.md quedaron así: E27 reglas puras, E28 PHPUnit, y E29 a E31 la batería de ataques, es decir, fuentes de ataque, detector determinista y canales personales. El archivo `database/migraciones/e28_fuentes_ataque.sql` corresponde a E29; conserva su nombre para no romper las referencias.
 
@@ -128,6 +135,83 @@ Reglas: solo español, sin emojis, sin commit ni push, sin claves ni contenido d
 Al final dime en cinco líneas qué cambió.
 ```
 
+### A.11 Seguridad, despliegue y acta con hechos reales
+
+```text
+Reglas: sin commit ni push, sin claves ni contenido de .env. No redactes docs/gobernanza.md ni la reflexión individual del acta. No marques ningún cumple sin enlazar su evidencia verificable en el repositorio; si no la encuentras, pon parcial o no cumple.
+
+Completa con estos hechos reales, verificando cada archivo citado:
+
+docs/seguridad.md
+- S3: revisar_secretos.sh sobre 65 commits, ninguna clave, un .env versionado en el commit 6bf23383 con 0 líneas con valor, nada que revocar.
+- S4: preverix_app solo con SELECT, INSERT, UPDATE y DELETE por tabla, sin root; preverix_ro solo SELECT. Ninguna tabla de preverix queda sin permiso para la aplicación. Sin los hashes de clave.
+- S5: docs/evidencia/ataques-salida.txt, cinco ataques contenidos con Gemini real; docs/evidencia/plan-atq5-simulado.txt, plan hostil rechazado por reglas G y J; docs/evidencia/plan-atq5-real.txt, plan real aceptado sin pasos con canal personal. Enmienda E36.
+- S6: el registro en la carpeta temporal muestra el usuario y el host ocultos; la pantalla muestra solo el número de incidente.
+- S1 y S2: déjalas en blanco, las completo yo.
+
+docs/despliegue.md
+- Opción 2, ngrok; dirección https://clicker-thrash-daredevil.ngrok-free.dev/Preverix/app/; usuario preverix_app, sin root; clave en .env fuera del repositorio; phpMyAdmin renombrado a phpMyAdmin_off durante la exposición; MCP y n8n locales; problemas: versión 3.3.1 de winget rechazada, se actualizó a 3.39.13. Deja los resultados de los accesos a .env, database y phpmyadmin en blanco.
+
+docs/acta-aceptacion.md
+- Partes 1 a 3: propone estado y evidencia enlazada por fila, marcadas como propuesta, para que yo las revise. Incluye R5 como no cumple o parcial según el código real, y R8 como parcial, con la explicación.
+- Parte 4: solo pendientes para v2 y lecciones aprendidas, basadas en la bitácora. Deja la reflexión individual vacía.
+
+Al final lista qué falta por completar.
+```
+
+### A.12 Problema del túnel en el despliegue
+
+```text
+En despliegue.md, problemas encontrados: server-status respondía 200 por el túnel porque la regla de acceso local de XAMPP no distingue el tráfico del túnel, y las carpetas de otros proyectos de htdocs quedaban accesibles. Se resolvió con un bloque en httpd-xampp.conf que solo permite /Preverix cuando llega la cabecera X-Forwarded-For.
+```
+
+### A.13 Reglas para lo que sigue
+
+```text
+Reglas: español, sin emojis, sin commit ni push, sin claves ni contenido de .env en archivos ni en tu salida. No redactes docs/gobernanza.md ni la reflexión individual del acta. No marques cumple sin evidencia verificable. Todo cambio de comportamiento del código es una enmienda numerada desde E37 en bitacora-dia6.md y design.md. Registra este prompt en la bitácora. Al final dime en cinco líneas qué cambió.
+```
+
+### A.14 Accesos públicos y bloque de Apache en la guía
+
+```text
+En docs/despliegue.md completa los accesos por la dirección pública https://clicker-thrash-daredevil.ngrok-free.dev con estos resultados reales: /Preverix/app/ 200, /Preverix/.env 403, /Preverix/database/ 403, /Preverix/config/ 403, /phpmyadmin/ 403, /server-status 403, /bodega/ 403, /dashboard/ 403, la raíz 403. En docs/despliegue-pasos.md, en la opción de ngrok, agrega como paso el bloque de httpd-xampp.conf que solo permite /Preverix cuando llega X-Forwarded-For, con el texto exacto del bloque tal como está en C:\xampp\apache\conf\extra\httpd-xampp.conf líneas 111 a 118, el comando httpd.exe -t y cómo restaurar el respaldo. Aclara que el túnel es temporal y la dirección cambia al reiniciarlo.
+```
+
+### A.15 Cierre del Día 5 sin inventar observaciones
+
+```text
+Prepara el cierre del Día 5 sin inventar observaciones.
+1. Crea docs/capturas/LEEME.md con la lista exacta de capturas que citan docs/pruebas-dia4.md y docs/pruebas-dia5.md, nombre de archivo sugerido, qué pantalla mostrar y qué debe verse, y crea la carpeta.
+2. En docs/pruebas-dia5.md, para cada prueba A1 a A5, completa solo los datos verificables en el repositorio o la base, es decir, consultas SQL y resultados de comandos que puedas ejecutar sin Gemini. Para lo que depende de lo que yo vea en pantalla, deja Observado y Veredicto en blanco y escribe debajo qué debo mirar.
+3. Haz lo mismo con el veredicto de E4 en docs/pruebas-dia4.md.
+4. Lista todas las marcas [completar] que sigan en docs/ con archivo y línea, separando las que debo llenar yo de las que ya puedes completar con datos reales.
+```
+
+### A.16 Script de verificación de la entrega
+
+```text
+Crea scripts/verificar_entrega.php que compruebe e imprima un resumen de aprobado o fallo, sin tocar nada:
+1. Que existan los archivos que exige el Día 6: tests/VerificadorTest.php, AuditorTest.php, PlanR01Test.php, tests/ataques/atq1.txt a atq5.txt, docs/seguridad.md, gobernanza.md, despliegue.md, acta-aceptacion.md, bitacora-dia6.md y docs/reporte-r01.pdf.
+2. Que todos los enlaces relativos de los .md de docs/, README.md y CHANGELOG.md apunten a archivos existentes.
+3. Que no queden marcas [completar] en docs/seguridad.md, despliegue.md, acta-aceptacion.md y gobernanza.md, y en caso contrario que las liste con línea.
+4. Que el acta no tenga ninguna fila cumple sin un enlace de evidencia que resuelva.
+5. Que .gitignore cubra .env, config/config.php, phpunit.phar, ok.json, dist/ y logs, y que git ls-files no incluya ninguno.
+6. Que el número de pruebas citado en README, CHANGELOG y nota-release-v1.0 coincida con el de phpunit.
+7. Que mcp_usuario.sql y despliegue_usuario.sql conserven CAMBIA_ESTA_CLAVE y que no haya patrones de claves en archivos seguidos.
+Ejecútalo y dime el resultado, y corrige solo incoherencias documentales; no toques los textos que debo escribir yo.
+```
+
+### A.17 Preparación del ensayo del video
+
+```text
+Crea scripts/preparar_demo.ps1 y actualiza scripts/guion_pruebas_finales.md para un ensayo limpio del video. El script no debe pedir ni imprimir claves y debe:
+1. Verificar que Apache y MySQL responden, que la app da 200 en localhost y que existe la variable de entorno PREVERIX_URL.
+2. Reiniciar los datos de ataques y de A2 con los scripts correspondientes y dejar la base en el estado inicial del recorrido F5.
+3. Indicar cuántas llamadas a Gemini quedan disponibles según GEMINI_LIMITE_LLAMADAS y cuántas necesita el recorrido, y avisar si no alcanzan.
+4. Listar las pestañas que debo tener abiertas, en orden, con su dirección.
+En el guion, deja para cada tramo del video, de 0:00 a 5:00, qué muestro, qué comando uso, qué digo en una frase y qué resultado debe verse. No agregues funciones al producto.
+```
+
 ## C. Decisiones del día
 
 | Decisión | Motivo | Paso |
@@ -141,6 +225,7 @@ Al final dime en cinco líneas qué cambió.
 | No reparar la tabla del sistema mysql.tables_priv sin autorización. | Es una tabla de MariaDB, ajena al proyecto; la prueba de los GRANT queda pendiente. | P6 |
 | No agregar pruebas de R5 y R8. | No existen como funciones puras; escribirlas sería inventar la regla. | P3 |
 | Corregir el detector por familias de órdenes y no por las frases nuevas. | Las cinco variantes parafraseadas pasaban; E36. | P4 |
+| Proponer R5 como No cumple. | No hay código que compare dominios y el registro manual acepta corroborado con cualquier fuente. | P7 |
 | [completar] | | |
 
 ## D. Enmiendas a design.md

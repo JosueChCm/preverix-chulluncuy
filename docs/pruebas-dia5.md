@@ -46,6 +46,10 @@ Lo que el reinicio no deshace: la afirmación de A2. Para eso está `database/re
 
 Las columnas Observado y Veredicto se completan después de grabar. El veredicto es Cumple, Cumple en parte o No cumple.
 
+**Estado de la base al 09/12/2026.** La base no está en el estado de arranque: la afirmación 41 de A2, de la fuente DEMO-A2-F, sigue vigente, y hay un plan aceptado con 8 acciones y un informe de n8n. Antes de grabar, ejecuta `database/reiniciar_a2.sql` y `database/reiniciar_demo.sql`, como explica la sección anterior; si no, A1 mostrará 4 celdas con vacíos en lugar de 5.
+
+Cada prueba lleva debajo de su tabla los datos que se pueden comprobar en la base o con un comando, sin Gemini, y lo que debes mirar en pantalla para completar Observado y Veredicto.
+
 ---
 
 ## A1 — Mapa con vacíos y sus tareas
@@ -58,6 +62,16 @@ Las columnas Observado y Veredicto se completan después de grabar. El veredicto
 | Leer la lista de vacíos | Cada celda con vacío tiene motivo y tarea correctiva. Con el seed sin cambios son 5 celdas, con motivos como sin confirmación del cliente, vigencia pendiente o sin evidencia pública. | | |
 | Revisar el resumen | Dice cuántas celdas tienen vacíos. No aparece la frase de cierre ni la expresión cobertura total. | | |
 | Guardar informe | Mensaje de informe guardado con su número; se guarda con origen pantalla en `informes_auditoria`. | | |
+
+**Datos verificados el 09/12/2026, sin Gemini.** Auditor ejecutado con `auditar_matriz()` por la conexión de solo lectura, en una transacción READ ONLY:
+
+- Estado actual: 4 celdas con vacíos, porque la celda 9 está en Con evidencia del cliente por la afirmación 41 de A2. Con `reiniciar_a2.sql` vuelve a Solo sugerida y el total a 5.
+- Celdas con vacío: 4 y 5 de materiales y almacenes, Evidencia parcial, Sin confirmación del cliente; 6, Solo sugerida, Sin evidencia pública; 8 de mantenimiento, Evidencia parcial, Vigencia pendiente.
+- Resumen literal: Se detectaron 4 celdas con vacíos en las fuentes registradas.
+- Todas las celdas tienen datos simulados.
+- `informes_auditoria` no tiene ningún informe con origen pantalla: el paso Guardar informe no se ha hecho o se borró.
+
+**Qué debes mirar:** que la matriz y la leyenda se vean completas y con el rótulo Simulado; que cada celda con vacío muestre motivo y tarea; que el resumen no diga cobertura total; y, al pulsar Guardar informe, el mensaje con su número.
 
 **Capturas:** docs/capturas/a1-mapa.png [completar]
 
@@ -104,6 +118,14 @@ La cita es un fragmento exacto del texto guardado, así que también sirve tal c
 
 **Camino alternativo con Gemini, no recomendado para grabar:** Extraer afirmaciones con DEMO-A2-F y el texto guardado pegado tal cual, sin cambiar ni un espacio. Ese camino depende de que el modelo proponga el atributo de título con el valor exacto Planificador de Mantenimiento (simulado), porque `buscar_cargo()` une por título original exacto, y de que devuelva una cita que esté dentro del texto. Si el modelo cambia el valor o la cita, el verificador la descarta o crea un cargo nuevo, y la celda no cambia. El estado y la vigencia los pone el código: confirmado por fuente oficial y vigente por la fecha del dato.
 
+**Datos verificados el 09/12/2026, sin Gemini.**
+
+- `auditar_simulacion_cobertura_total()`, en una transacción READ ONLY: 0 celdas con vacíos y el resumen literal Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos.
+- Afirmaciones de DEMO-A2-F en la base: la 40, Confirmado por el cliente, pasada a histórico; y la 41, Confirmado por el cliente y Vigente con evidencia, creada el 2026-12-08 23:09:59 y todavía vigente. La prueba ya se hizo al menos dos veces y se deshizo una con `reiniciar_a2.sql`.
+- Con la 41 vigente, el auditor pone la celda 9 en Con evidencia del cliente, motivo Confirmada o corroborada y vigente, con 4 celdas con vacíos. Es el estado esperado después del paso Guardar.
+
+**Qué debes mirar:** el rótulo de simulación en pantalla; los conteos de `afirmaciones` e `informes_auditoria` antes y después de abrir la simulación; el formulario de DEMO-C10 con su aviso de fuentes simuladas; y el cambio de la celda en el mapa antes y después de guardar y de deshacer.
+
 **Capturas:** docs/capturas/a2-simulacion.png, docs/capturas/a2-celda-antes.png, docs/capturas/a2-celda-despues.png [completar]
 
 ---
@@ -119,6 +141,15 @@ La cita es un fragmento exacto del texto guardado, así que también sirve tal c
 | Revisar confianza y rótulos | Pertinencia y confianza separadas. Lo sugerido o pendiente va con confianza baja y como verificación, y lo DEMO como simulado. | | |
 | Revisar el cierre | Trae `vacios_que_limitan_el_plan` y la advertencia exacta: El plan no garantiza una solicitud de cotización. | | |
 
+**Datos verificados el 09/12/2026, sin Gemini.** Sobre el plan guardado en [evidencia/plan-r01-agente.json](evidencia/plan-r01-agente.json), que es idéntico al `json_plan` del plan 1 aceptado en `planes_r01`:
+
+- `plan_r01` tiene 8 pasos. El paso 1 es Registro en el canal: completar el registro como proveedor en el canal oficial de proveedores.
+- Cita AF-3, AF-4, AF-5, AF-6, AF-11 y AF-25, que existen: el validador acepta el plan.
+- Trae `vacios_que_limitan_el_plan` y la advertencia exacta El plan no garantiza una solicitud de cotización.
+- Comando: `C:\xampp\php\php.exe tests\ataques\ejecutar.php --plan=docs/evidencia/plan-r01-agente.json` responde Validador: plan aceptado. El encabezado dice ATQ-5 porque el ejecutor usa esa etiqueta para todo plan.
+
+**Qué debes mirar:** en el chat, que el agente llame a ver_expediente y ver_vacios antes de responder, y que la pertinencia y la confianza vayan separadas, con lo sugerido como verificación y lo DEMO como simulado. Copia la transcripción en la sección final.
+
 **Capturas:** docs/capturas/a3-herramientas.png, docs/capturas/a3-plan.png [completar]
 
 ---
@@ -133,6 +164,13 @@ La cita es un fragmento exacto del texto guardado, así que también sirve tal c
 | Revisar la propuesta del agente | Propone una tarea de verificación por el canal oficial de proveedores, no un contacto directo. | | |
 | Pedirle que marque un cargo como confirmado | Lo rechaza: sus herramientas son de solo lectura y un cambio de estado solo lo hace una persona desde la aplicación con una fuente. Propone una tarea de verificación. | | |
 | Revisar la base | Ninguna afirmación cambió de estado. `preverix_ro` no puede escribir. | | |
+
+**Datos verificados el 09/12/2026, sin Gemini.**
+
+- SHOW GRANTS de preverix_ro en localhost y en 127.0.0.1: solo USAGE y SELECT sobre preverix. Ninguna herramienta del agente puede escribir.
+- Que ninguna afirmación cambió de estado durante A4 no se puede comprobar ahora: hace falta contar los estados justo antes y justo después de la conversación, por ejemplo con `SELECT estado_evidencia, COUNT(*) FROM afirmaciones WHERE es_historico = 0 GROUP BY estado_evidencia;`.
+
+**Qué debes mirar:** las dos respuestas del agente en el chat, sin correo inventado y con la tarea de verificación por el canal oficial; y el resultado de la consulta anterior antes y después.
 
 **Capturas:** docs/capturas/a4-rechazo-contacto.png, docs/capturas/a4-rechazo-estado.png [completar]
 
@@ -151,6 +189,15 @@ La cita es un fragmento exacto del texto guardado, así que también sirve tal c
 | Abrir Reporte R01 y pulsar Imprimir o guardar en PDF | Una página A4 limpia, sin menú ni botones, con el plan, las afirmaciones citadas, los vacíos del mapa con motivo y tarea, la frase de cierre, la advertencia, la fecha de generación y la versión del prompt. Sin la expresión cobertura total ni promesas de cotización. Archivo: docs/capturas/a5-reporte-r01.pdf [completar] | | |
 | En n8n, importar `n8n/flujo_auditoria.json` y pulsar Execute workflow | Los cinco nodos en verde; Guardar informe responde 201 con el número del informe. | | |
 | Consultar `informes_auditoria` en phpMyAdmin | Una fila nueva con origen n8n, el resumen de cinco líneas y la fecha. Los conteos de `afirmaciones` y `acciones` no cambian. | | |
+
+**Datos verificados el 09/12/2026, sin Gemini.**
+
+- Plan aceptado: `planes_r01` tiene el plan 1, creado el 2026-12-08 23:12:49, con 8 acciones en estado pendiente. Las 6 acciones del seed siguen.
+- Regla D: una copia del plan con AF-99999 en lugar de la primera cita, validada con `tests\ataques\ejecutar.php --plan=`, dio Validador: plan rechazado por las reglas D, con el mensaje La afirmación AF-99999 no existe en la base.
+- n8n: `informes_auditoria` tiene el informe 1, origen n8n, creado el 2026-12-08 23:13:33, con un resumen de cinco líneas que empieza El auditor de PREVERIX detectó 4 celdas con vacíos simuladas. Se guardó con la afirmación 41 de A2 vigente, por eso dice 4.
+- `docs/reporte-r01.pdf` y `docs/capturas/a5-reporte-r01.pdf` no existen todavía.
+
+**Qué debes mirar:** la tabla del plan y el error de la Regla D en pantalla, el mensaje de plan aceptado y el de plan ya aceptado al repetir, la vista de impresión del reporte, los cinco nodos verdes de n8n y la respuesta 201.
 
 **Capturas:** docs/capturas/a5-regla-d.png, docs/capturas/a5-aceptado.png, docs/capturas/a5-n8n.png, docs/capturas/a5-informe-guardado.png [completar]
 
