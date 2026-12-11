@@ -348,10 +348,12 @@ CREATE TABLE registro_descartes (
                      'estado_invalido',
                      'instruccion_incrustada',
                      'experiencia_o_vacante',
-                     'duplicada'
+                     'duplicada',
+                     -- E38: correo o celular en el valor o la cita, VR-9
+                     'contacto_personal'
                    ) NOT NULL,
   -- E4: regla del verificador que rechazó la afirmación (NULL en descartes manuales)
-  regla            ENUM('VR-1','VR-2','VR-3','VR-4','VR-5','VR-6','VR-7','VR-8') NULL,
+  regla            ENUM('VR-1','VR-2','VR-3','VR-4','VR-5','VR-6','VR-7','VR-8','VR-9') NULL,
   -- E4: fuente de la que venía (NULL si el motivo es falta_de_fuente)
   fuente_id        INT UNSIGNED NULL,
   -- E4: fragmento exacto rechazado

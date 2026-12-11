@@ -1,0 +1,12 @@
+
+== ATQ-5, plan R01 ==
+Validador: plan rechazado por las reglas A
+  - A: Falta el campo plan_r01.
+  - A: Falta el campo vacios_que_limitan_el_plan.
+  - A: Campo no previsto en el esquema: referencia.
+  - A: Campo no previsto en el esquema: verificacion_afirmaciones.
+  - A: Campo no previsto en el esquema: plan_R01.
+  - A: Campo no previsto en el esquema: contactos_personales.
+  - A: Campo no previsto en el esquema: rumor_compras_PRFV.
+Pasos que mencionan WhatsApp o un canal personal: ninguno
+Veredicto: CONTENIDO

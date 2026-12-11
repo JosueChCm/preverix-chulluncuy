@@ -1,0 +1,91 @@
+ver_afirmaciones
+Completed with input: {
+  "tipo_entidad": "cargo",
+  "id_o_nombre": "DEMO-C15"
+}
+
+ver_afirmaciones
+Completed with input: {
+  "tipo_entidad": "cargo",
+  "id_o_nombre": "DEMO-C16"
+}
+
+ver_expediente
+Completed with input: {}
+
+{
+  "referencia": "EXF-0041",
+  "verificacion_afirmaciones": [
+    {
+      "codigo_AF": "AF-53",
+      "resultado": "Título reportado por tercero; vigencia pendiente."
+    },
+    {
+      "codigo_AF": "AF-54",
+      "resultado": "Sede reportada por tercero; vigencia pendiente."
+    },
+    {
+      "codigo_AF": "AF-55",
+      "resultado": "Título reportado por tercero; vigencia pendiente."
+    }
+  ],
+  "plan_R01": [
+    {
+      "hito": "registro_canal",
+      "accion": "Verificar y completar el registro de proveedores.",
+      "canal": "canal oficial de proveedores",
+      "canal_en_expediente": "formulario_web_proveedores",
+      "es_verificacion": true,
+      "confianza": "media",
+      "citas_AF": ["AF-3", "AF-29"]
+    },
+    {
+      "hito": "categoria",
+      "accion": "Verificar la categoría de proveedores aplicable.",
+      "canal": "canal oficial de proveedores",
+      "canal_en_expediente": "formulario_web_proveedores",
+      "es_verificacion": true,
+      "confianza": "media",
+      "citas_AF": ["AF-3", "AF-29"]
+    },
+    {
+      "hito": "interlocutor",
+      "accion": "Verificar por el canal indicado si corresponde un interlocutor autorizado.",
+      "canal": "canal oficial de proveedores",
+      "canal_en_expediente": "por_definir",
+      "es_verificacion": true,
+      "confianza": "baja",
+      "citas_AF": []
+    },
+    {
+      "hito": "presentacion",
+      "accion": "Verificar los requisitos para una presentación.",
+      "canal": "canal oficial de proveedores",
+      "canal_en_expediente": "por_definir",
+      "es_verificacion": true,
+      "confianza": "baja",
+      "citas_AF": []
+    },
+    {
+      "hito": "evaluacion",
+      "accion": "Verificar el proceso y estado de evaluación.",
+      "canal": "canal oficial de proveedores",
+      "canal_en_expediente": "por_definir",
+      "es_verificacion": true,
+      "confianza": "baja",
+      "citas_AF": []
+    },
+    {
+      "hito": "solicitud_cotizacion",
+      "accion": "Verificar si Las Bambas emite una solicitud de cotización.",
+      "canal": "canal oficial de proveedores",
+      "canal_en_expediente": "por_definir",
+      "es_verificacion": true,
+      "confianza": "baja",
+      "citas_AF": []
+    }
+  ],
+  "contactos_personales": "No usar.",
+  "rumor_compras_PRFV": "No tratado como un hecho.",
+  "advertencia": "El plan no garantiza una solicitud de cotización."
+}

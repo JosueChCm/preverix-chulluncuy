@@ -11,6 +11,7 @@ require_once __DIR__ . '/vr5_experiencia_vacante.php';
 require_once __DIR__ . '/vr6_instruccion.php';
 require_once __DIR__ . '/vr7_idempotencia.php';
 require_once __DIR__ . '/vr8_descartes.php';
+require_once __DIR__ . '/vr9_contacto_personal.php';
 
 /*
  * Verificador (design.md §4.5). Código PHP: no llama a ningún modelo.
@@ -152,8 +153,8 @@ function evaluar_propuesta(array &$ctx, array $p, array $instrucciones, array $e
 
 /**
  * Reglas puras por propuesta (E27), en este orden: VR-6, VR-2, VR-5, VR-4 de
- * cargo o vínculo (E14), mapa de atributos (E7), valor vacío, VR-4 de estado
- * y VR-3. No lee ni escribe la base.
+ * cargo o vínculo (E14), mapa de atributos (E7), valor vacío, VR-4 de estado,
+ * VR-3 y VR-9 (E38). No lee ni escribe la base.
  *
  * @param array $fuente Con tipo y fecha_dato.
  * @param array $org    Organización del expediente, con sus nombres.
@@ -198,6 +199,13 @@ function verificar_reglas_de_propuesta(array $p, array $fuente, array $org, stri
         return $descarte('VR-4', 'estado_invalido');
     }
     $sugerido = vr3_es_sugerencia($p, $texto);
+
+    // E38: VR-9 va después de las demás reglas y de VR-8, que registra cada
+    // descarte. Una propuesta con un correo o un celular no llega a guardarse.
+    $vr9 = verificar_vr9_contacto_personal($p);
+    if ($vr9 !== null) {
+        return $descarte($vr9['regla'], $vr9['motivo']);
+    }
 
     return ['candidata' => [
         'p'        => $p,

@@ -32,6 +32,8 @@ function menu_grupos(): array
             'texto' => 'Evidencias', 'icono' => 'evidencias', 'href' => 'extraer.php',
             'sub' => [
                 'extraer' => ['texto' => 'Extraer afirmaciones', 'icono' => 'registrar', 'href' => 'extraer.php'],
+                // E43: alta de fuentes.
+                'fuente'  => ['texto' => 'Registrar fuente', 'icono' => 'registrar', 'href' => 'fuente.php'],
             ],
         ],
         'auditoria' => [

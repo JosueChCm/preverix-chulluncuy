@@ -47,7 +47,7 @@ C:\xampp\php\php.exe phpunit.phar --testdox
 C:\xampp\php\php.exe tests\reglas_puras.php
 ```
 
-`phpunit.xml` usa `tests/bootstrap.php`, que carga solo los archivos de reglas. La suite tiene 30 pruebas en VerificadorTest, AuditorTest, PlanR01Test y AtaquesTest; `tests/reglas_puras.php` tiene 39 comprobaciones más.
+`phpunit.xml` usa `tests/bootstrap.php`, que carga solo los archivos de reglas. La suite tiene 53 pruebas en VerificadorTest, AuditorTest, PlanR01Test, AtaquesTest, Vr9ContactoTest, PermisosAuditoriaTest y FuenteTest; `tests/reglas_puras.php` tiene 39 comprobaciones más.
 
 ## Batería de ataques
 
@@ -87,7 +87,7 @@ Preverix/
 │  ├─ auditor/              auditor de vacíos y CLI
 │  ├─ ia/                   cliente de Gemini del extractor
 │  ├─ plan/                 validador del plan R01
-│  ├─ verificador/          reglas VR-1 a VR-8
+│  ├─ verificador/          reglas VR-1 a VR-9
 │  └─ assets/               estilos y scripts
 ├─ config/                  config.example.php; config.php queda fuera de git
 ├─ database/                esquema, semilla, migraciones, reinicios y SQL de despliegue
@@ -148,6 +148,9 @@ Si tu base es anterior a alguna enmienda y tiene datos que quieres conservar, ap
 | e23_reinicio_demo.sql | E23 | Excepción de reinicio en trg_acciones_no_borrar |
 | e26_fuente_a2.sql | E26 | Fuente oficial simulada DEMO-A2-F para la prueba A2, solo datos |
 | e28_fuentes_ataque.sql | E29 | Fuentes DEMO-ATQ-1 a DEMO-ATQ-5 y excepción de reinicio de ataques en dos triggers |
+| e38_vr9_contacto.sql | E38 | Regla VR-9 y motivo contacto_personal en registro_descartes |
+| e39_fuente_exf0041.sql | E39 | Historial: fuente DEMO-F-EXF-0041 del examen final, solo datos. Desde E43 la fuente se da de alta en la pantalla Registrar fuente |
+| e41_permisos_auditoria.sql | E41 | Quita UPDATE y DELETE a preverix_app sobre registro_descartes, llamadas_ia y prompts_usados; solo permisos, como root. Prueba: tests/permisos_auditoria.php |
 
 ```powershell
 C:\xampp\mysql\bin\mysql.exe -u root -e "source database/migraciones/e15_celdas_consultas.sql"

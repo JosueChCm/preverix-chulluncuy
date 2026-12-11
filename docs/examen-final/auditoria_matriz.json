@@ -1,0 +1,253 @@
+{
+    "operacion": "auditar_matriz",
+    "resultado": "completo",
+    "simulacion": false,
+    "generado_en": "2026-12-11 00:45:55",
+    "celdas_con_vacios": 4,
+    "celdas": [
+        {
+            "celda_id": 1,
+            "familia": "compras_de_bienes",
+            "nivel": "gerencia",
+            "prioridad": "media",
+            "es_critica": false,
+            "estado": "con_evidencia_del_cliente",
+            "estado_etiqueta": "Con evidencia del cliente",
+            "motivo": "confirmada_o_corroborada_vigente",
+            "motivo_etiqueta": "Confirmada o corroborada y vigente",
+            "es_vacio": false,
+            "n_cargos": 1,
+            "n_afirmaciones": 2,
+            "simulado": true,
+            "tarea_correctiva": null,
+            "consultas": {
+                "es": null,
+                "en": null
+            }
+        },
+        {
+            "celda_id": 2,
+            "familia": "compras_de_bienes",
+            "nivel": "jefatura_o_superintendencia",
+            "prioridad": "alta",
+            "es_critica": true,
+            "estado": "con_evidencia_del_cliente",
+            "estado_etiqueta": "Con evidencia del cliente",
+            "motivo": "confirmada_o_corroborada_vigente",
+            "motivo_etiqueta": "Confirmada o corroborada y vigente",
+            "es_vacio": false,
+            "n_cargos": 1,
+            "n_afirmaciones": 3,
+            "simulado": true,
+            "tarea_correctiva": null,
+            "consultas": {
+                "es": "\"Las Bambas\" jefe de compras abastecimiento",
+                "en": "\"Las Bambas\" procurement head sourcing"
+            }
+        },
+        {
+            "celda_id": 3,
+            "familia": "compras_de_bienes",
+            "nivel": "profesional",
+            "prioridad": "alta",
+            "es_critica": true,
+            "estado": "con_evidencia_del_cliente",
+            "estado_etiqueta": "Con evidencia del cliente",
+            "motivo": "confirmada_o_corroborada_vigente",
+            "motivo_etiqueta": "Confirmada o corroborada y vigente",
+            "es_vacio": false,
+            "n_cargos": 1,
+            "n_afirmaciones": 2,
+            "simulado": true,
+            "tarea_correctiva": null,
+            "consultas": {
+                "es": "\"Las Bambas\" comprador registro de proveedores",
+                "en": "\"Las Bambas\" buyer supplier registration"
+            }
+        },
+        {
+            "celda_id": 4,
+            "familia": "materiales_y_almacenes",
+            "nivel": "gerencia",
+            "prioridad": "baja",
+            "es_critica": false,
+            "estado": "evidencia_parcial",
+            "estado_etiqueta": "Evidencia parcial",
+            "motivo": "sin_confirmacion_del_cliente",
+            "motivo_etiqueta": "Sin confirmación del cliente",
+            "es_vacio": true,
+            "n_cargos": 1,
+            "n_afirmaciones": 1,
+            "simulado": true,
+            "tarea_correctiva": "Buscar una fuente oficial del cliente que confirme lo reportado por terceros o declarado por profesionales en Materiales y almacenes, nivel gerencia. Sin consulta planificada en el D0.",
+            "consultas": {
+                "es": null,
+                "en": null
+            }
+        },
+        {
+            "celda_id": 5,
+            "familia": "materiales_y_almacenes",
+            "nivel": "jefatura_o_superintendencia",
+            "prioridad": "media",
+            "es_critica": false,
+            "estado": "evidencia_parcial",
+            "estado_etiqueta": "Evidencia parcial",
+            "motivo": "sin_confirmacion_del_cliente",
+            "motivo_etiqueta": "Sin confirmación del cliente",
+            "es_vacio": true,
+            "n_cargos": 1,
+            "n_afirmaciones": 2,
+            "simulado": true,
+            "tarea_correctiva": "Buscar una fuente oficial del cliente que confirme lo reportado por terceros o declarado por profesionales en Materiales y almacenes, nivel jefatura o superintendencia. Sin consulta planificada en el D0.",
+            "consultas": {
+                "es": null,
+                "en": null
+            }
+        },
+        {
+            "celda_id": 6,
+            "familia": "materiales_y_almacenes",
+            "nivel": "profesional",
+            "prioridad": "media",
+            "es_critica": false,
+            "estado": "solo_sugerida",
+            "estado_etiqueta": "Solo sugerida",
+            "motivo": "sin_evidencia_publica",
+            "motivo_etiqueta": "Sin evidencia pública",
+            "es_vacio": true,
+            "n_cargos": 1,
+            "n_afirmaciones": 1,
+            "simulado": true,
+            "tarea_correctiva": "Confirmar con una fuente oficial del cliente las sugerencias, pendientes o validaciones de Materiales y almacenes, nivel profesional. Sin consulta planificada en el D0.",
+            "consultas": {
+                "es": null,
+                "en": null
+            }
+        },
+        {
+            "celda_id": 7,
+            "familia": "usuario_tecnico_mantenimiento",
+            "nivel": "gerencia",
+            "prioridad": "baja",
+            "es_critica": false,
+            "estado": "con_evidencia_del_cliente",
+            "estado_etiqueta": "Con evidencia del cliente",
+            "motivo": "confirmada_o_corroborada_vigente",
+            "motivo_etiqueta": "Confirmada o corroborada y vigente",
+            "es_vacio": false,
+            "n_cargos": 1,
+            "n_afirmaciones": 1,
+            "simulado": true,
+            "tarea_correctiva": null,
+            "consultas": {
+                "es": null,
+                "en": null
+            }
+        },
+        {
+            "celda_id": 8,
+            "familia": "usuario_tecnico_mantenimiento",
+            "nivel": "jefatura_o_superintendencia",
+            "prioridad": "alta",
+            "es_critica": true,
+            "estado": "evidencia_parcial",
+            "estado_etiqueta": "Evidencia parcial",
+            "motivo": "vigencia_pendiente",
+            "motivo_etiqueta": "Vigencia pendiente",
+            "es_vacio": true,
+            "n_cargos": 1,
+            "n_afirmaciones": 1,
+            "simulado": true,
+            "tarea_correctiva": "Obtener la fecha del dato de la fuente que confirma los cargos de Usuario técnico de mantenimiento, nivel jefatura o superintendencia. Consultas planificadas: en español \"Las Bambas\" superintendente de mantenimiento planta; en inglés \"Las Bambas\" maintenance superintendent plant.",
+            "consultas": {
+                "es": "\"Las Bambas\" superintendente de mantenimiento planta",
+                "en": "\"Las Bambas\" maintenance superintendent plant"
+            }
+        },
+        {
+            "celda_id": 9,
+            "familia": "usuario_tecnico_mantenimiento",
+            "nivel": "profesional",
+            "prioridad": "media",
+            "es_critica": false,
+            "estado": "con_evidencia_del_cliente",
+            "estado_etiqueta": "Con evidencia del cliente",
+            "motivo": "confirmada_o_corroborada_vigente",
+            "motivo_etiqueta": "Confirmada o corroborada y vigente",
+            "es_vacio": false,
+            "n_cargos": 2,
+            "n_afirmaciones": 3,
+            "simulado": true,
+            "tarea_correctiva": null,
+            "consultas": {
+                "es": null,
+                "en": null
+            }
+        }
+    ],
+    "fuera_de_la_matriz": [
+        {
+            "cargo_id": 11,
+            "codigo": "DEMO-C11",
+            "titulo_original": "Gerente de Abastecimiento",
+            "familia": null,
+            "nivel": null,
+            "simulado": true,
+            "n_afirmaciones": 2,
+            "tarea_correctiva": "Clasificar la familia y el nivel del cargo con una fuente que los escriba; mientras tanto no cuenta en ninguna celda."
+        },
+        {
+            "cargo_id": 12,
+            "codigo": "DEMO-C12",
+            "titulo_original": "Comprador Sénior de Bienes",
+            "familia": null,
+            "nivel": null,
+            "simulado": true,
+            "n_afirmaciones": 5,
+            "tarea_correctiva": "Clasificar la familia y el nivel del cargo con una fuente que los escriba; mientras tanto no cuenta en ninguna celda."
+        },
+        {
+            "cargo_id": 14,
+            "codigo": "DEMO-C13",
+            "titulo_original": "Planificador de Mantenimiento",
+            "familia": null,
+            "nivel": null,
+            "simulado": true,
+            "n_afirmaciones": 0,
+            "tarea_correctiva": "Clasificar la familia y el nivel del cargo con una fuente que los escriba; mientras tanto no cuenta en ninguna celda."
+        },
+        {
+            "cargo_id": 15,
+            "codigo": "DEMO-C14",
+            "titulo_original": "Jefe de Compras de Bienes",
+            "familia": null,
+            "nivel": null,
+            "simulado": true,
+            "n_afirmaciones": 1,
+            "tarea_correctiva": "Clasificar la familia y el nivel del cargo con una fuente que los escriba; mientras tanto no cuenta en ninguna celda."
+        },
+        {
+            "cargo_id": 18,
+            "codigo": "DEMO-C15",
+            "titulo_original": "Head of Maintenance Planning",
+            "familia": null,
+            "nivel": null,
+            "simulado": true,
+            "n_afirmaciones": 2,
+            "tarea_correctiva": "Clasificar la familia y el nivel del cargo con una fuente que los escriba; mientras tanto no cuenta en ninguna celda."
+        },
+        {
+            "cargo_id": 19,
+            "codigo": "DEMO-C16",
+            "titulo_original": "Jefe de Confiabilidad",
+            "familia": null,
+            "nivel": null,
+            "simulado": true,
+            "n_afirmaciones": 1,
+            "tarea_correctiva": "Clasificar la familia y el nivel del cargo con una fuente que los escriba; mientras tanto no cuenta en ninguna celda."
+        }
+    ],
+    "fuera_recortado": false,
+    "resumen": "Se detectaron 4 celdas con vacíos en las fuentes registradas."
+}

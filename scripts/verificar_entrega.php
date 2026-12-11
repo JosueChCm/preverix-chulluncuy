@@ -185,13 +185,20 @@ if (preg_match('/OK \((\d+) tests?,/', $texto, $m)) {
 } else {
     $fallos[] = 'no se pudo ejecutar PHPUnit; ¿falta phpunit.phar?';
 }
+// E42: del CHANGELOG solo cuenta la entrada más reciente, la primera sección "## ".
+// Las entradas anteriores y docs/nota-release-v1.0.md son históricas: citan el
+// número de pruebas de su release y no se comparan con la suite actual.
+$changelog = (string) @file_get_contents('CHANGELOG.md');
+$entrada = preg_match('/^## [^\n]*\n.*?(?=^## |\z)/msu', $changelog, $sec) ? $sec[0] : '';
+if ($entrada !== '') {
+    $notas[] = 'CHANGELOG, entrada más reciente: ' . trim(substr(strtok($entrada, "\n"), 3));
+}
 $citas = [
-    'README.md' => '/La suite tiene (\d+) pruebas/u',
-    'CHANGELOG.md' => '/(\d+) pruebas en VerificadorTest/u',
-    'docs/nota-release-v1.0.md' => '/(\d+) pruebas PHPUnit/u',
+    'README.md' => ['/La suite tiene (\d+) pruebas/u', (string) @file_get_contents('README.md')],
+    'CHANGELOG.md, entrada más reciente' => ['/(\d+) pruebas en VerificadorTest/u', $entrada],
 ];
-foreach ($citas as $archivo => $patron) {
-    if (!preg_match($patron, (string) @file_get_contents($archivo), $m)) {
+foreach ($citas as $archivo => [$patron, $contenido]) {
+    if (!preg_match($patron, $contenido, $m)) {
         $fallos[] = "$archivo no cita el número de pruebas con el formato esperado";
     } elseif ($reales !== null && (int) $m[1] !== $reales) {
         $fallos[] = "$archivo cita {$m[1]} pruebas y PHPUnit tiene $reales";

@@ -1,0 +1,314 @@
+[33mcommit d88db3677f251f55bf5bcbac2158c4418b1bd32a[m[33m ([m[1;33mtag: [m[1;33mv1.0[m[33m)[m
+Author: Josue Ch <2411110041@undc.edu.pe>
+Date:   Wed Dec 9 21:44:05 2026 -0500
+
+    Dia 6: PMV PREVERIX v1.0 con pruebas, ataques, seguridad, despliegue y acta de aceptacion
+
+[1mdiff --git a/scripts/verificar_entrega.php b/scripts/verificar_entrega.php[m
+[1mnew file mode 100644[m
+[1mindex 0000000..f307240[m
+[1m--- /dev/null[m
+[1m+++ b/scripts/verificar_entrega.php[m
+[36m@@ -0,0 +1,245 @@[m
+[32m+[m[32m<?php[m
+[32m+[m[32mdeclare(strict_types=1);[m
+[32m+[m
+[32m+[m[32m/*[m
+[32m+[m[32m * Verificación de la entrega del Día 6. Solo lee: no modifica archivos, no[m
+[32m+[m[32m * toca la base de datos y no llama a ninguna API. Ejecuta PHPUnit para contar[m
+[32m+[m[32m * las pruebas, que no usan base ni IA.[m
+[32m+[m[32m *[m
+[32m+[m[32m * Uso, desde la raíz del proyecto:[m
+[32m+[m[32m *   C:\xampp\php\php.exe scripts\verificar_entrega.php[m
+[32m+[m[32m * Devuelve 0 si todo aprueba y 1 si algo falla.[m
+[32m+[m[32m */[m
+[32m+[m
+[32m+[m[32m$raiz = dirname(__DIR__);[m
+[32m+[m[32mchdir($raiz);[m
+[32m+[m
+[32m+[m[32m$resultados = [];[m
+[32m+[m
+[32m+[m[32mfunction registrar(array &$resultados, string $nombre, array $fallos, array $notas = []): void[m
+[32m+[m[32m{[m
+[32m+[m[32m    $resultados[] = ['nombre' => $nombre, 'fallos' => $fallos, 'notas' => $notas];[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mfunction leer_lineas(string $ruta): array[m
+[32m+[m[32m{[m
+[32m+[m[32m    $texto = @file_get_contents($ruta);[m
+[32m+[m[32m    return $texto === false ? [] : preg_split('/\r\n|\n|\r/', $texto);[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mfunction git(string $argumentos): array[m
+[32m+[m[32m{[m
+[32m+[m[32m    $salida = [];[m
+[32m+[m[32m    exec('git ' . $argumentos . ' 2>&1', $salida, $codigo);[m
+[32m+[m[32m    return [$codigo, $salida];[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m/** Destino de un enlace relativo, o null si es externo o un ancla. */[m
+[32m+[m[32mfunction destino_enlace(string $origen, string $enlace): ?string[m
+[32m+[m[32m{[m
+[32m+[m[32m    $enlace = trim($enlace);[m
+[32m+[m[32m    if ($enlace === '' || $enlace[0] === '#' || preg_match('#^[a-z][a-z0-9+.-]*:#i', $enlace)) {[m
+[32m+[m[32m        return null;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    $enlace = preg_replace('/[#?].*$/', '', $enlace);[m
+[32m+[m[32m    $enlace = rawurldecode($enlace);[m
+[32m+[m[32m    return dirname($origen) . '/' . $enlace;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m/** Enlaces markdown de una línea, sin el código entre comillas invertidas. */[m
+[32m+[m[32mfunction enlaces_de(string $linea): array[m
+[32m+[m[32m{[m
+[32m+[m[32m    $sin_codigo = preg_replace('/`[^`]*`/', '', $linea);[m
+[32m+[m[32m    preg_match_all('/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/', $sin_codigo, $m);[m
+[32m+[m[32m    return $m[1];[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m// 1. Archivos exigidos por el Día 6.[m
+[32m+[m[32m$exigidos = [[m
+[32m+[m[32m    'tests/VerificadorTest.php', 'tests/AuditorTest.php', 'tests/PlanR01Test.php',[m
+[32m+[m[32m    'tests/ataques/atq1.txt', 'tests/ataques/atq2.txt', 'tests/ataques/atq3.txt',[m
+[32m+[m[32m    'tests/ataques/atq4.txt', 'tests/ataques/atq5.txt',[m
+[32m+[m[32m    'docs/seguridad.md', 'docs/gobernanza.md', 'docs/despliegue.md',[m
+[32m+[m[32m    'docs/acta-aceptacion.md', 'docs/bitacora-dia6.md', 'docs/reporte-r01.pdf',[m
+[32m+[m[32m];[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32mforeach ($exigidos as $archivo) {[m
+[32m+[m[32m    if (!is_file($archivo)) {[m
+[32m+[m[32m        $fallos[] = "falta $archivo";[m
+[32m+[m[32m    } elseif (filesize($archivo) === 0) {[m
+[32m+[m[32m        $fallos[] = "$archivo está vacío";[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '1. Archivos exigidos', $fallos, [count($exigidos) - count($fallos) . ' de ' . count($exigidos) . ' presentes']);[m
+[32m+[m
+[32m+[m[32m// 2. Enlaces relativos.[m
+[32m+[m[32m$markdown = ['README.md', 'CHANGELOG.md'];[m
+[32m+[m[32m$iterador = new RecursiveIteratorIterator(new RecursiveDirectoryIterator('docs', FilesystemIterator::SKIP_DOTS));[m
+[32m+[m[32mforeach ($iterador as $archivo) {[m
+[32m+[m[32m    if (strtolower($archivo->getExtension()) === 'md') {[m
+[32m+[m[32m        $markdown[] = str_replace('\\', '/', $archivo->getPathname());[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32msort($markdown);[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32m$revisados = 0;[m
+[32m+[m[32mforeach ($markdown as $archivo) {[m
+[32m+[m[32m    $en_bloque = false;[m
+[32m+[m[32m    foreach (leer_lineas($archivo) as $n => $linea) {[m
+[32m+[m[32m        if (preg_match('/^\s*```/', $linea)) {[m
+[32m+[m[32m            $en_bloque = !$en_bloque;[m
+[32m+[m[32m            continue;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        if ($en_bloque) {[m
+[32m+[m[32m            continue;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        foreach (enlaces_de($linea) as $enlace) {[m
+[32m+[m[32m            $destino = destino_enlace($archivo, $enlace);[m
+[32m+[m[32m            if ($destino === null) {[m
+[32m+[m[32m                continue;[m
+[32m+[m[32m            }[m
+[32m+[m[32m            $revisados++;[m
+[32m+[m[32m            if (!file_exists($destino)) {[m
+[32m+[m[32m                $fallos[] = "$archivo:" . ($n + 1) . " enlaza a $enlace, que no existe";[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '2. Enlaces relativos', $fallos, [count($markdown) . " archivos .md, $revisados enlaces relativos"]);[m
+[32m+[m
+[32m+[m[32m// 3. Marcas [completar] en los documentos de cierre.[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32mforeach (['docs/seguridad.md', 'docs/despliegue.md', 'docs/acta-aceptacion.md', 'docs/gobernanza.md'] as $archivo) {[m
+[32m+[m[32m    if (!is_file($archivo)) {[m
+[32m+[m[32m        $fallos[] = "$archivo no existe";[m
+[32m+[m[32m        continue;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    foreach (leer_lineas($archivo) as $n => $linea) {[m
+[32m+[m[32m        if (str_contains($linea, '[completar]')) {[m
+[32m+[m[32m            $fallos[] = "$archivo:" . ($n + 1) . ' tiene [completar]';[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '3. Marcas [completar] en documentos de cierre', $fallos);[m
+[32m+[m
+[32m+[m[32m// 4. Filas Cumple del acta con evidencia enlazada que resuelve.[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32m$cumple = 0;[m
+[32m+[m[32m$acta = 'docs/acta-aceptacion.md';[m
+[32m+[m[32mforeach (leer_lineas($acta) as $n => $linea) {[m
+[32m+[m[32m    if (!str_starts_with(trim($linea), '|')) {[m
+[32m+[m[32m        continue;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    $celdas = array_map('trim', explode('|', trim($linea, " \t|")));[m
+[32m+[m[32m    if (!in_array('Cumple', $celdas, true)) {[m
+[32m+[m[32m        continue;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    $cumple++;[m
+[32m+[m[32m    $buenos = 0;[m
+[32m+[m[32m    foreach (enlaces_de($linea) as $enlace) {[m
+[32m+[m[32m        $destino = destino_enlace($acta, $enlace);[m
+[32m+[m[32m        if ($destino !== null && file_exists($destino)) {[m
+[32m+[m[32m            $buenos++;[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m[32m    if ($buenos === 0) {[m
+[32m+[m[32m        $fallos[] = "$acta:" . ($n + 1) . ' es Cumple sin un enlace de evidencia que resuelva';[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '4. Filas Cumple del acta con evidencia', $fallos, ["$cumple filas Cumple revisadas"]);[m
+[32m+[m
+[32m+[m[32m// 5. .gitignore y archivos seguidos.[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32m$deben_ignorarse = ['.env', 'config/config.php', 'phpunit.phar', 'ok.json', 'dist/preverix-despliegue.zip', 'app/logs/extractor.log', 'cualquier.log'];[m
+[32m+[m[32mforeach ($deben_ignorarse as $ruta) {[m
+[32m+[m[32m    [$codigo] = git('check-ignore -q ' . escapeshellarg($ruta));[m
+[32m+[m[32m    if ($codigo !== 0) {[m
+[32m+[m[32m        $fallos[] = ".gitignore no cubre $ruta";[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32m[$codigo, $seguidos] = git('ls-files');[m
+[32m+[m[32mif ($codigo !== 0) {[m
+[32m+[m[32m    $fallos[] = 'no se pudo ejecutar git ls-files';[m
+[32m+[m[32m    $seguidos = [];[m
+[32m+[m[32m}[m
+[32m+[m[32mforeach ($seguidos as $archivo) {[m
+[32m+[m[32m    if (preg_match('#(^|/)\.env$|(^|/)config/config\.php$|(^|/)phpunit\.phar$|(^|/)ok\.json$|^dist/|\.log$|(^|/)logs/#', $archivo)) {[m
+[32m+[m[32m        $fallos[] = "git sigue $archivo";[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '5. .gitignore y archivos seguidos', $fallos, [count($seguidos) . ' archivos seguidos revisados']);[m
+[32m+[m
+[32m+[m[32m// 6. Número de pruebas citado frente a PHPUnit.[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32m$notas = [];[m
+[32m+[m[32m$salida = [];[m
+[32m+[m[32mexec(escapeshellarg(PHP_BINARY) . ' phpunit.phar --no-progress 2>&1', $salida, $codigo);[m
+[32m+[m[32m$texto = implode("\n", $salida);[m
+[32m+[m[32m$reales = null;[m
+[32m+[m[32mif (preg_match('/OK \((\d+) tests?,/', $texto, $m)) {[m
+[32m+[m[32m    $reales = (int) $m[1];[m
+[32m+[m[32m    $notas[] = "PHPUnit: OK, $reales pruebas";[m
+[32m+[m[32m} elseif (preg_match('/Tests: (\d+)/', $texto, $m)) {[m
+[32m+[m[32m    $reales = (int) $m[1];[m
+[32m+[m[32m    $fallos[] = "PHPUnit no termina en OK: $reales pruebas con fallos";[m
+[32m+[m[32m} else {[m
+[32m+[m[32m    $fallos[] = 'no se pudo ejecutar PHPUnit; ¿falta phpunit.phar?';[m
+[32m+[m[32m}[m
+[32m+[m[32m$citas = [[m
+[32m+[m[32m    'README.md' => '/La suite tiene (\d+) pruebas/u',[m
+[32m+[m[32m    'CHANGELOG.md' => '/(\d+) pruebas en VerificadorTest/u',[m
+[32m+[m[32m    'docs/nota-release-v1.0.md' => '/(\d+) pruebas PHPUnit/u',[m
+[32m+[m[32m];[m
+[32m+[m[32mforeach ($citas as $archivo => $patron) {[m
+[32m+[m[32m    if (!preg_match($patron, (string) @file_get_contents($archivo), $m)) {[m
+[32m+[m[32m        $fallos[] = "$archivo no cita el número de pruebas con el formato esperado";[m
+[32m+[m[32m    } elseif ($reales !== null && (int) $m[1] !== $reales) {[m
+[32m+[m[32m        $fallos[] = "$archivo cita {$m[1]} pruebas y PHPUnit tiene $reales";[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '6. Número de pruebas', $fallos, $notas);[m
+[32m+[m
+[32m+[m[32m// 7. Marcadores de clave y patrones de claves en archivos seguidos.[m
+[32m+[m[32m$fallos = [];[m
+[32m+[m[32mforeach (['database/mcp_usuario.sql', 'database/despliegue_usuario.sql'] as $archivo) {[m
+[32m+[m[32m    if (!str_contains((string) @file_get_contents($archivo), 'CAMBIA_ESTA_CLAVE')) {[m
+[32m+[m[32m        $fallos[] = "$archivo no conserva CAMBIA_ESTA_CLAVE";[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32m$patrones = [[m
+[32m+[m[32m    'clave de Google' => '/AIza[0-9A-Za-z_-]{30,}/',[m
+[32m+[m[32m    'clave con prefijo sk-' => '/\bsk-[A-Za-z0-9_-]{20,}/',[m
+[32m+[m[32m    'clave privada' => '/-----BEGIN [A-Z ]*PRIVATE KEY-----/',[m
+[32m+[m[32m];[m
+[32m+[m[32mforeach ($seguidos as $archivo) {[m
+[32m+[m[32m    // Se saltan los binarios, como las imágenes: un byte nulo en el inicio.[m
+[32m+[m[32m    if (!is_file($archivo) || filesize($archivo) > 2_000_000[m
+[32m+[m[32m        || str_contains((string) file_get_contents($archivo, false, null, 0, 8000), "\0")) {[m
+[32m+[m[32m        continue;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    foreach (leer_lineas($archivo) as $n => $linea) {[m
+[32m+[m[32m        foreach ($patrones as $nombre => $patron) {[m
+[32m+[m[32m            if (preg_match($patron, $linea)) {[m
+[32m+[m[32m                // Solo archivo, línea y tipo: nunca el valor.[m
+[32m+[m[32m                $fallos[] = "$archivo:" . ($n + 1) . " parece contener una $nombre";[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m
+[32m+[m[32mregistrar($resultados, '7. Claves', $fallos);[m
+[32m+[m
+[32m+[m[32m// Resumen.[m
+[32m+[m[32m$total_fallos = 0;[m
+[32m+[m[32mecho "PREVERIX: verificación de la entrega del Día 6\n";[m
+[32m+[m[32mecho 'Fecha: ' . date('d/m/Y H:i') . "\n\n";[m
+[32m+[m[32mforeach ($resultados as $r) {[m
+[32m+[m[32m    $estado = $r['fallos'] === [] ? 'APROBADO' : 'FALLO';[m
+[32m+[m[32m    echo str_pad($estado, 10) . $r['nombre'] . ($r['notas'] ? ' (' . implode('; ', $r['notas']) . ')' : '') . "\n";[m
+[32m+[m[32m    foreach ($r['fallos'] as $f) {[m
+[32m+[m[32m        echo "          - $f\n";[m
+[32m+[m[32m    }[m
+[32m+[m[32m    $total_fallos += count($r['fallos']);[m
+[32m+[m[32m}[m
+[32m+[m[32m$aprobados = count(array_filter($resultados, fn($r) => $r['fallos'] === []));[m
+[32m+[m[32mecho "\nResultado: $aprobados de " . count($resultados) . " comprobaciones aprobadas, $total_fallos fallos.\n";[m
+[32m+[m[32mexit($total_fallos === 0 ? 0 : 1);[m
+
+[33mcommit 4544fe8806776f2c52ea013252e317ac250048b5[m
+Author: Josue Ch <2411110041@undc.edu.pe>
+Date:   Wed Dec 9 20:20:14 2026 -0500
+
+    Agent host session f68c8dac-036c-4cf1-9d51-651ce38e811e - baseline checkpoint
+
+[1mdiff --git a/.kiro/specs/preverix-pmv/design.md b/.kiro/specs/preverix-pmv/design.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..33278bf[m
+[1m--- /dev/null[m
+[1m+++ b/.kiro/specs/preverix-pmv/design.md[m
+[36m@@ -0,0 +1,783 @@[m
+[32m+[m[32m# Documento de diseño[m
+[32m+[m
+[32m+[m[32mPREVERIX PMV[m
+[32m+[m
+[32m+[m[32m## 1. Visión general[m
+[32m+[m
+[32m+[m[32mEste diseño traduce los requisitos de `requirements.md` a la arquitectura del producto mínimo viable: una aplicación web en PHP 8 y MySQL 8 sobre XAMPP, con interfaz en HTML, CSS y JavaScript sin frameworks; extractor, auditor y agente estratega sobre la API de Gemini con salida JSON validada; un servidor MCP en Python de solo lectura y orquestación con n8n. No se usa ninguna tecnología fuera de `tech.md`.[m
+[32m+[m
+[32m+[m[32mEl sistema tiene un único usuario, el responsable comercial, y un único expediente con dos sedes: corporativo y operaciones. Toda afirmación factual vive en la base de evidencias con su fuente, su estado de evidencia y su estado de vigencia; las sugerencias del sistema se guardan y se muestran separadas de los hechos. Las restricciones críticas se aplican en dos capas: validación en PHP y restricciones en MySQL.[m
+[32m+[m
+[32m+[m[32m### Decisiones de diseño[m
+[32m+[m
+[32m+[m[32m| N° | Decisión | Justificación |[m
+[32m+[m[32m|---|---|---|[m
+[32m+[m[32m| DD-1 | Las sedes se guardan en la tabla `sedes` y el cargo se liga a una sede con `sede_id` | R-09.5 exige dos sedes como filas distintas, sin duplicar el dato |[m
+[32m+[m[32m| DD-2 | La afirmación es polimórfica, con `entidad_tipo` y `entidad_id` | Una sola tabla respalda organización, sede, cargo, persona, vínculo y requisitos del canal, R-14.7 |[m
+[32m+[m[32m| DD-3 | Restricciones en dos capas: CHECK y triggers en MySQL, validación en PHP | R-17.5 exige comprobar cada capa por separado |[m
+[32m+[m[32m| DD-4 | La vigencia la calcula el sistema solo con `fecha_dato`, nunca la IA ni `consultado_en` | R-06.3 y decisión D2 del D0 |[m
+[32m+[m[32m| DD-5 | La corroboración se calcula comparando dominio y autor de las fuentes | R-05 |[m
+[32m+[m[32m| DD-6 | Contador de llamadas a Gemini por sesión con límite en `GEMINI_LIMITE_LLAMADAS`, 20 por defecto | R-08 |[m
+[32m+[m[32m| DD-7 | El texto fuente se envía a Gemini entre delimitadores de dato y toda salida se valida con un esquema | INV-7 |[m
+[32m+[m[32m| DD-8 | Versionado con `version`, `anterior_id` y `es_historico` | INV-6 |[m
+[32m+[m[32m| DD-9 | `titulo_original` protegido por un trigger BEFORE UPDATE y sin campo editable en PHP | INV-2 |[m
+[32m+[m[32m| DD-10 | El servidor MCP usa el usuario MySQL `preverix_ro` con solo SELECT | R-14.1 y R-17.6 |[m
+[32m+[m
+[32m+[m[32m## 2. Arquitectura[m
+[32m+[m
+[32m+[m[32m### 2.1 C4 nivel 1: contexto[m
+[32m+[m
+[32m+[m[32mEl responsable comercial usa PREVERIX desde su navegador. Consulta por su cuenta las fuentes oficiales de Minera Las Bambas y pega su texto en el sistema. PREVERIX usa la API de Gemini para el extractor, el auditor y el agente estratega.[m
+[32m+[m
+[32m+[m[32m```mermaid[m
+[32m+[m[32mflowchart TB[m
+[32m+[m[32m    RC(["Persona: Responsable comercial del proveedor FRP"])[m
+[32m+[m[32m    PREV["Sistema: PREVERIX[m
+[32m+[m[32mExpediente, evidencias, directorio, auditoría y plan R01"][m
+[32m+[m[32m    GEM["Sistema externo: API de Gemini[m
+[32m+[m[32mModelo de IA con salida JSON"][m
+[32m+[m[32m    FUE["Sistema externo: Fuentes oficiales de Las Bambas[m
+[32m+[m[32mSitio institucional, memoria, canal de proveedores"][m
+[32m+[m
+[32m+[m[32m    RC -->|"Registra el expediente, pega textos, aprueba afirmaciones"| PREV[m
+[32m+[m[32m    RC -.->|"Consulta manualmente"| FUE[m
+[32m+[m[32m    PREV -->|"HTTPS: pr

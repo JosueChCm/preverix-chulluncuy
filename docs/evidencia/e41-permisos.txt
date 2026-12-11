@@ -1,0 +1,16 @@
+E41 · permisos de auditoría de la cuenta preverix_app@localhost
+
+1. SHOW GRANTS (solo las tres tablas):
+   registro_descartes INSERT, SELECT                 OK
+   llamadas_ia        INSERT, SELECT                 OK
+   prompts_usados     INSERT, SELECT                 OK
+
+2. UPDATE y DELETE sin filas, en una transacción que se deshace:
+   UPDATE registro_descartes rechazado, error 1142    OK
+   DELETE registro_descartes rechazado, error 1142    OK
+   UPDATE llamadas_ia        rechazado, error 1142    OK
+   DELETE llamadas_ia        rechazado, error 1142    OK
+   UPDATE prompts_usados     rechazado, error 1142    OK
+   DELETE prompts_usados     rechazado, error 1142    OK
+
+E41: OK, la cuenta de la aplicación solo lee e inserta en las tablas de auditoría.

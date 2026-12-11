@@ -5,9 +5,9 @@ Primera versión completa del PMV de PREVERIX. La aplicación ayuda a un proveed
 ## Qué incluye
 
 - Los seis componentes del D0: ficha de expediente, base de evidencias, directorio y mapa, extractor con IA, auditor de vacíos y agente estratega con validador del plan R01.
-- Verificador determinista VR-1 a VR-8 y detector de instrucciones incrustadas.
+- Verificador determinista VR-1 a VR-9 y detector de instrucciones incrustadas.
 - Servidor MCP de solo lectura y flujo n8n con token.
-- 30 pruebas PHPUnit y 39 comprobaciones de reglas puras, sin base de datos ni IA.
+- 41 pruebas PHPUnit y 39 comprobaciones de reglas puras, sin base de datos ni IA.
 - Batería de cinco ataques de inyección con ejecutor y reinicio.
 - Configuración fuera del repositorio, publicación limitada a `app/` y errores sin detalles en pantalla.
 - Esquema y semilla consolidados, usuario de aplicación sin DROP y script de empaquetado para desplegar.

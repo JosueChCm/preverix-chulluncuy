@@ -20,6 +20,7 @@ require_once $raiz . '/app/verificador/vr5_experiencia_vacante.php';
 require_once $raiz . '/app/verificador/vr6_instruccion.php';
 require_once $raiz . '/app/verificador/vr7_idempotencia.php';
 require_once $raiz . '/app/verificador/vr8_descartes.php';
+require_once $raiz . '/app/verificador/vr9_contacto_personal.php';
 // verificar_reglas_de_propuesta() y resolver_cargo_por_titulo_exacto() viven aquí.
 require_once $raiz . '/app/verificador/resolucion.php';
 require_once $raiz . '/app/verificador/verificador.php';
@@ -27,3 +28,5 @@ require_once $raiz . '/app/auditor/reglas.php';
 // auditor_armar_informe(), núcleo puro de auditar_matriz() (E27).
 require_once $raiz . '/app/auditor/auditor.php';
 require_once $raiz . '/app/plan/validador.php';
+// E43: validación pura del alta de fuentes.
+require_once $raiz . '/app/fuentes/validar.php';

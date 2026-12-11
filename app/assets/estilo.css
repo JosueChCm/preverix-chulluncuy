@@ -413,6 +413,9 @@ button:disabled { opacity: .6; cursor: wait; transform: none; box-shadow: none; 
 }
 .formulario input[readonly] { background: #F4EEEF; }
 .formulario [aria-invalid="true"] { border-color: var(--error-texto); background: var(--error-fondo); }
+/* E43: casilla de verificación en la misma línea que su texto. */
+.formulario label.casilla { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.formulario label.casilla input { width: auto; }
 .obligatorio { color: var(--error-texto); }
 .error { display: block; color: var(--error-texto); font-size: 14px; margin-top: 4px; }
 .error::before { content: "Error: "; font-weight: 700; }

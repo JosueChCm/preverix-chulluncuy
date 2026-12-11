@@ -252,9 +252,12 @@ function llamar_gemini(array $config, string $sistema, string $mensaje, array $e
  * Pide las afirmaciones al extractor: un intento y, si la respuesta no es JSON
  * válido o no cumple el esquema, un único reintento.
  *
- * @return array{estado: string, datos?: array, respuesta?: string, version?: string, llamadas: int}
+ * @return array{estado: string, datos?: array, respuesta?: string, respuesta_cruda?: string, version?: string, llamadas: int}
  *   estado: ok | limite | error_api | respuesta_invalida. Con respuesta_invalida,
  *   'respuesta' trae el último texto del modelo para el descarte de VR-1.
+ *   E40: con ok y con respuesta_invalida, 'respuesta_cruda' trae el último texto
+ *   del modelo tal como llegó, sin decodificar ni reformatear. Solo lo usa
+ *   scripts/extraer_fuente.php; extraer.php y el verificador no lo leen.
  */
 function extraer_afirmaciones(PDO $pdo, string $sesion_id, string $lote_id,
                               string $organizacion, string $tipo_fuente, string $texto): array
@@ -281,9 +284,10 @@ function extraer_afirmaciones(PDO $pdo, string $sesion_id, string $lote_id,
         }
         $datos = json_decode($respuesta, true);
         if (json_last_error() === JSON_ERROR_NONE && vr1_validar_esquema($datos, $esquema) === null) {
-            return ['estado' => 'ok', 'datos' => $datos, 'version' => $prompt['version'], 'llamadas' => $llamadas];
+            return ['estado' => 'ok', 'datos' => $datos, 'respuesta_cruda' => $respuesta,
+                    'version' => $prompt['version'], 'llamadas' => $llamadas];
         }
         // JSON inválido o fuera del esquema: el bucle hace un único reintento.
     }
-    return ['estado' => 'respuesta_invalida', 'respuesta' => $respuesta, 'version' => $prompt['version'], 'llamadas' => $llamadas];
+    return ['estado' => 'respuesta_invalida', 'respuesta' => $respuesta, 'respuesta_cruda' => $respuesta, 'version' => $prompt['version'], 'llamadas' => $llamadas];
 }

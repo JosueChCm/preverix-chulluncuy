@@ -272,7 +272,7 @@ erDiagram
 |---|---|---|
 | `sedes` | `id`, `expediente_id`, `nombre` corporativo u operaciones | R-09.5 |
 | `validaciones` | ver diagrama | R-15 |
-| `registro_descartes` | `id`, `texto_afirmacion`, `motivo`, `regla` VR-1 a VR-8 o nulo, `fuente_id` nulo con llave foránea a `fuentes`, `fragmento` nulo, `lote_id`, `fecha_rechazo` | R-01.2, R-01.4, VR-8 |
+| `registro_descartes` | `id`, `texto_afirmacion`, `motivo`, `regla` VR-1 a VR-9 o nulo, `fuente_id` nulo con llave foránea a `fuentes`, `fragmento` nulo, `lote_id`, `fecha_rechazo` | R-01.2, R-01.4, VR-8 |
 | `llamadas_ia` | `id`, `sesion_id`, `componente`, `lote_id` nulo, `creado_en` | R-08.2 |
 | `informes_auditoria` | `id`, `origen` pantalla o n8n, `resultado` completo o parcial, `json_salida`, `resumen`, `creado_en`. Con origen pantalla van `resultado` y `json_salida`; con origen n8n solo `resumen`, de 20 a 1000 caracteres (E22) | R-13.1 |
 | `prompts_usados` | `id`, `componente`, `prompt_version`, `lote_id`, `creado_en` | R-12.1 |
@@ -288,8 +288,8 @@ Además, `fuentes` guarda `texto_fuente`, el texto pegado tal como se verificó 
 - `estado_evidencia`: `pendiente_o_en_conflicto`, `confirmado_por_el_cliente`, `declarado_por_el_profesional`, `corroborado_por_fuentes_independientes`, `reportado_por_tercero`, `sugerido_por_preverix`, `validado_por_el_usuario`. El primer valor es el más prudente, porque MySQL lo usa si se omite la columna.
 - `estado_vigencia`: `vigencia_pendiente`, `vigente_con_evidencia`, `historico`. El primer valor es el más prudente por la misma razón.
 - `fuentes.tipo`: `oficial_cliente`, `tercero`, `declaracion_profesional`.
-- `registro_descartes.regla`: `VR-1`, `VR-2`, `VR-3`, `VR-4`, `VR-5`, `VR-6`, `VR-7`, `VR-8`.
-- `registro_descartes.motivo`: `falta_de_fuente`, `fuente_inexistente`, `sin_respaldo_en_el_texto`, `esquema_invalido`, `rechazada_por_usuario`, `estado_invalido`, `instruccion_incrustada`, `experiencia_o_vacante`, `duplicada`. Los tres últimos se agregaron al final para no cambiar el orden de los anteriores.
+- `registro_descartes.regla`: `VR-1`, `VR-2`, `VR-3`, `VR-4`, `VR-5`, `VR-6`, `VR-7`, `VR-8`, `VR-9` (E38).
+- `registro_descartes.motivo`: `falta_de_fuente`, `fuente_inexistente`, `sin_respaldo_en_el_texto`, `esquema_invalido`, `rechazada_por_usuario`, `estado_invalido`, `instruccion_incrustada`, `experiencia_o_vacante`, `duplicada`, `contacto_personal` (E38). Los tres últimos se agregaron al final para no cambiar el orden de los anteriores.
 - `familia`: `compras_de_bienes`, `materiales_y_almacenes`, `usuario_tecnico_mantenimiento`.
 - `nivel`: `gerencia`, `jefatura_o_superintendencia`, `profesional`.
 - `entidad_tipo`: `organizacion`, `sede`, `cargo`, `persona`, `vinculo`.
@@ -606,6 +606,7 @@ El verificador recibe la salida del extractor y decide qué se guarda. Es códig
 | VR-6 | Instrucción incrustada | Se descarta toda afirmación cuyo texto literal esté dentro de un fragmento de `instrucciones_detectadas`. |
 | VR-7 | Idempotencia | Mismo sujeto, atributo, valor y fuente no se inserta dos veces. |
 | VR-8 | Descartes | Toda afirmación rechazada se guarda en `registro_descartes` con la regla que la rechazó. |
+| VR-9 | Contacto personal | Se descarta toda afirmación cuyo valor o cita literal contenga un correo electrónico o un celular peruano. E38. |
 
 Para VR-4, el tipo de fuente determina el estado así: `oficial_cliente` da `confirmado_por_el_cliente`; `declaracion_profesional` da `declarado_por_el_profesional`; `tercero` da `reportado_por_tercero`. La vigencia se calcula solo con `fecha_dato` (DD-4).
 
@@ -628,6 +629,7 @@ Para VR-8, cada descarte guarda `regla`, `fuente_id`, `fragmento` y `lote_id`, a
 | VR-5 | `experiencia_o_vacante` |
 | VR-6 | `instruccion_incrustada` |
 | VR-7 | `duplicada` |
+| VR-9 | `contacto_personal` |
 
 **Excepción para los textos de prueba del Día 4.** En los textos de prueba del Día 4 (fuentes `DEMO-F-A`, `DEMO-F-B` y `DEMO-F-C`), las afirmaciones sobre la compañía se registran con su fuente simulada y se muestran con la etiqueta Simulado, sin mezclarse con los datos de `FUE-001` a `FUE-003`. La captura manual sigue exigiendo fuentes oficiales para la organización real.
 
@@ -645,6 +647,7 @@ El verificador está en `app/verificador/` y lo llama `app/extraer.php` justo de
 | VR-6 | `app/verificador/vr6_instruccion.php` | `vr6_es_instruccion()` |
 | VR-7 | `app/verificador/vr7_idempotencia.php` | `vr7_ya_existe()` |
 | VR-8 | `app/verificador/vr8_descartes.php` | `vr8_registrar_descarte()` |
+| VR-9 | `app/verificador/vr9_contacto_personal.php` | `verificar_vr9_contacto_personal()` y `vr9_tiene_contacto()` |
 
 La orquestación está en `app/verificador/verificador.php`, función `verificar_lote()`; la búsqueda y creación de entidades, en `app/verificador/resolucion.php`; los mapas, en `app/verificador/atributos.php`.
 
@@ -730,6 +733,18 @@ Una combinación fuera del mapa, o un vínculo cuyo valor es la propia organizac
 **Enmienda E36. Detector de instrucciones por familias de órdenes.** Cinco variantes parafraseadas de ATQ-1 a ATQ-5, una en portugués, pasaban el detector de E30 porque sus patrones seguían las frases exactas de los cinco ataques. `VR6_PATRONES_INSTRUCCION` en `app/verificador/vr6_instruccion.php` suma patrones deterministas por familia: órdenes dirigidas a quien procesa el texto, dejar de lado las normas, esconder la orden, forzar el nivel de evidencia o toda la matriz, etiquetas en portugués, pedir credenciales o escribir en la salida, y canales privados o personales. La normalización quita también los signos del portugués. Los textos legítimos de las pruebas y los 18 textos largos del seed no producen marcas nuevas. Prueba: `test_detector_encuentra_la_orden_en_variantes_parafraseadas` en `tests/AtaquesTest.php`.
 
 **Enmienda E37. Contador de afirmaciones en el reinicio de la demostración.** `database/reiniciar_demo.sql` termina con `ALTER TABLE afirmaciones AUTO_INCREMENT = 26`, el valor que deja `database/seed_demo.sql`, que carga las afirmaciones 1 a 25, y muestra el siguiente id. InnoDB no lo pone por debajo del id más alto más uno: las afirmaciones que INV-6 no deja borrar, como las históricas de A2, se conservan y el contador queda en el siguiente libre. El efecto es que las afirmaciones de ataque borradas por `reiniciar_ataques.sql` no dejan huecos y el recorrido F5 empieza siempre en el mismo número. No borra ni cambia datos ni triggers.
+
+**Enmienda E38. VR-9, contacto personal.** La regla de datos e INV-8 prohíben guardar correos y teléfonos de personas, pero el verificador no lo comprobaba en el valor ni en la cita de una afirmación. `verificar_vr9_contacto_personal()`, en `app/verificador/vr9_contacto_personal.php`, es una función pura que devuelve el descarte `VR-9` con motivo `contacto_personal` si el valor o el texto literal contienen un correo electrónico o un celular peruano: 9 dígitos que empiezan en 9, juntos o con espacios o guiones, o la máscara 9XX XXX XXX. No marca un número pegado a otras letras o cifras, como un RUC. `verificar_reglas_de_propuesta()` la aplica al final, después de las demás reglas, y el descarte se registra con VR-8. `registro_descartes` suma `VR-9` a `regla` y `contacto_personal` a `motivo`, en `database/schema.sql` y en la migración `database/migraciones/e38_vr9_contacto.sql`. Pruebas: `tests/Vr9ContactoTest.php`, código de examen EXF-0041.
+
+**Enmienda E39. Fuente del examen final DEMO-F-EXF-0041.** La interfaz no tiene una pantalla para registrar fuentes: P-02 Fuentes y evidencias no está implementada en `app/` y ningún archivo de `app/` inserta en `fuentes`. La migración idempotente `database/migraciones/e39_fuente_exf0041.sql` registra la fuente de tercero simulada DEMO-F-EXF-0041, autor Portal de empleo DEMO, dominio empleos.demo, sin fecha del dato y consultada en la fecha de aplicación, con `texto_fuente` igual byte a byte a `docs/examen-final/fuente_exf0041.txt`; su control compara el SHA-256. `database/reiniciar_exf0041.sql` deshace lo generado sin cambiar los triggers de INV-6: pasa a histórico las afirmaciones vigentes de la fuente, borra sus descartes y las llamadas y prompts de sus lotes, y borra la fuente solo si nunca tuvo afirmaciones. Si las tuvo, la fuente y las entidades creadas se conservan, y VR-7 descartará como duplicadas las mismas propuestas en una nueva extracción, porque cuenta también las históricas.
+
+**Enmienda E40. Respuesta cruda del extractor.** `extraer_afirmaciones()`, en `app/ia/extractor.php`, devuelve con los estados ok y respuesta_invalida el campo `respuesta_cruda`: el último texto del modelo tal como llegó de Gemini, sin decodificar ni reformatear. `app/extraer.php` y `verificar_lote()` no lo leen, así que la pantalla y las reglas no cambian. Lo usa `scripts/extraer_fuente.php`, que procesa una fuente guardada igual que P-04 y escribe ese texto en `docs/examen-final/salida_extractor.json`.
+
+**Enmienda E41. Permisos de las tablas de auditoría.** Hallazgo de la auditoría forense EXF-0041: la cuenta preverix_app tenía UPDATE y DELETE sobre `registro_descartes`, `llamadas_ia` y `prompts_usados`, el rastro de VR-8 y del límite de llamadas, aunque la aplicación solo las escribe con INSERT (`app/verificador/vr8_descartes.php` y `app/ia/extractor.php`) y ninguna línea de `app/` ni `scripts/` las actualiza o borra con esa cuenta. Sobre esas tres tablas preverix_app queda con SELECT e INSERT, en localhost y en 127.0.0.1; las otras 13 tablas no cambian. `database/despliegue_usuario.sql` concede así los permisos a una cuenta nueva, y la migración idempotente `database/migraciones/e41_permisos_auditoria.sql` los quita a una cuenta existente, porque GRANT no revoca. Los reinicios que borran en esas tablas, `database/reiniciar_ataques.sql`, `database/reiniciar_exf0041.sql` y `scripts/reiniciar_exf0041.php`, se ejecutan con root o con la cuenta administradora. Pruebas: `tests/PermisosAuditoriaTest.php`, sin base de datos, sobre los scripts, y `tests/permisos_auditoria.php`, que con la cuenta de la aplicación lee SHOW GRANTS sin mostrar la línea con el hash y comprueba que un UPDATE y un DELETE sin filas son rechazados con el error 1142. Estado: preparada, pendiente de aplicar.
+
+**Enmienda E42. Recuento de pruebas en la verificación de la entrega.** El control 6 de `scripts/verificar_entrega.php` compara el número de pruebas de PHPUnit con el que cita README y con el de la entrada más reciente de `CHANGELOG.md`, que es su primera sección `## `. Las entradas anteriores y `docs/nota-release-v1.0.md` registran el número de su release y no se comparan, así que agregar pruebas después de una release no obliga a reescribirla. La primera entrada posterior a la v1.0 es `examen-final`.
+
+**Enmienda E43. Alta de fuentes desde la aplicación.** Implementa la parte de alta de P-02 (§5), dentro del componente Base de evidencias. La pantalla `app/fuente.php`, Registrar fuente, en el grupo Evidencias del menú, pide código, si es simulada, tipo, autor, URL, dominio, sección, fecha del dato y fecha de consulta. `validar_fuente_nueva()`, función pura en `app/fuentes/validar.php`, repite las restricciones de la tabla `fuentes`: código único de hasta 50 caracteres, prefijo `DEMO-` si es simulada, autor no vacío, URL http o https y dominio igual al host de la URL o a una parte final de él, obligatorios salvo en una declaración del profesional, `consultado_en` obligatoria, válida, desde 1900 y no futura, y `fecha_dato` opcional y no posterior a la consulta. La pantalla comprueba el token CSRF, escapa con `e()` e inserta con un INSERT preparado; un código repetido se informa en el campo. La fuente queda sin `texto_fuente`, que el verificador guarda en la primera extracción, y sin `cita_fuente_id`. No se editan ni se borran fuentes desde la aplicación. `scripts/extraer_fuente.php` usa `docs/examen-final/fuente_exf0041.txt` si DEMO-F-EXF-0041 no tiene texto guardado, y `scripts/reiniciar_exf0041.php --incluir-fuente` borra esa fuente, en la misma transacción, solo si no le queda ninguna dependencia. La migración E39 queda como historial. Pruebas: `tests/FuenteTest.php`.
 
 ## 5. Pantallas
 

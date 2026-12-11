@@ -1,0 +1,16 @@
+E41 · permisos de auditoría de la cuenta preverix_app@localhost
+
+1. SHOW GRANTS (solo las tres tablas):
+   registro_descartes DELETE, INSERT, SELECT, UPDATE FALLA
+   llamadas_ia        DELETE, INSERT, SELECT, UPDATE FALLA
+   prompts_usados     DELETE, INSERT, SELECT, UPDATE FALLA
+
+2. UPDATE y DELETE sin filas, en una transacción que se deshace:
+   UPDATE registro_descartes permitido                FALLA
+   DELETE registro_descartes permitido                FALLA
+   UPDATE llamadas_ia        permitido                FALLA
+   DELETE llamadas_ia        permitido                FALLA
+   UPDATE prompts_usados     permitido                FALLA
+   DELETE prompts_usados     permitido                FALLA
+
+E41: 9 comprobación(es) fallaron.
